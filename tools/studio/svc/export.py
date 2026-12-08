@@ -18,14 +18,16 @@ class ExportMixin:
     def _base_filters(self, cid: str, gid: str, take: dict, auto_trim: bool | None = None,
                       settings: dict | None = None) -> list[str]:
         """Ланцюжок до вирівнювання гучності: обрізання → авто-тиша → шумоговорення → темп → голос персонажа
-        (висота, форманти) → EQ → ефекти персонажа (гроул, простір; svc/character_svc.py)."""
+        (висота, форманти) → EQ → ефекти персонажа (гроул, простір; svc/character_svc.py).
+        EQ: свій профіль дубля (take["eq"], svc/eq_svc.py), інакше груповий."""
         cfg = settings or self.settings.get()
         tr = take.get("trim")
         manual = [f"atrim=start={tr['start']:.3f}:end={tr['end']:.3f},asetpts=PTS-STARTPTS"] if tr else []
         auto = cfg["auto_trim"] if auto_trim is None else auto_trim
         voice, fx = self.character_filters(cid, gid)
+        prof = take.get("eq") or self.eq.effective(cid, gid)
         return (manual + ([AUTO_TRIM] if auto else []) + (proc.DENOISE if cfg["denoise"] else [])
-                + proc.tempo_filter(take.get("tempo")) + voice + eq_mod.to_ffmpeg(self.eq.effective(cid, gid)) + fx)
+                + proc.tempo_filter(take.get("tempo")) + voice + eq_mod.to_ffmpeg(prof) + fx)
 
     def _export_filters(self, cid: str, gid: str, take: dict, auto_trim: bool | None = None,
                         ln: Line | None = None, settings: dict | None = None) -> list[str]:

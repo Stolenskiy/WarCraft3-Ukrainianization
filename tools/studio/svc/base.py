@@ -126,6 +126,7 @@ class Base:
             p = self.take_path(cid, gid, t)
             takes.append({"file": t["file"], "n": take_no(t["file"]), "created": t.get("created"),
                           "deleted": t.get("deleted"), "exists": p.exists(), "trim": t.get("trim"), "tempo": t.get("tempo") or 1.0,
+                          "eq": t.get("eq"),
                           "peak_db": t.get("peak_db"), "clipped": bool(t.get("clipped", False)),
                           "source": t.get("source"), "engine": t.get("engine"), "enhanced_from": t.get("enhanced_from"),
                           "dur": round(duration(p), 3) if p.exists() else 0})

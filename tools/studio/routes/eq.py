@@ -33,3 +33,9 @@ def eq_assign(c: Ctx):
 def eq_reexport(c: Ctx):
     d = c.data
     return c.svc.reexport_group(d["cid"], d["gid"], _opt(d, "trim"))
+
+
+@route("POST", "/api/take/eq")
+def take_eq(c: Ctx):
+    d = c.data
+    return c.svc.set_take_eq(d["cid"], d["gid"], d["lid"], d["file"], d.get("profile"))

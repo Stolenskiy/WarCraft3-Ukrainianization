@@ -185,3 +185,46 @@ def test_shelf_q_is_fixed():
     # навіть непровалідований профіль не передає в ffmpeg довільний Q полиці
     fl = eq.to_ffmpeg({"bands": [{"type": "lowshelf", "freq_hz": 150, "gain_db": 3, "q": 5}]})
     assert fl == ["bass=g=3:f=150:t=q:w=0.71"]
+
+
+def test_take_eq_overrides_group(svc):
+    from studio.core import StudioError
+    from test_studio_core import _take2s
+    f = _take2s(svc)
+    take = svc.store(CID).entry(GID, LID)["takes"][-1]
+    assert svc._export_filters(CID, GID, take, False) == eq.to_ffmpeg(svc.eq.effective(CID, GID))
+    r = svc.set_take_eq(CID, GID, LID, f, PROFILE)
+    assert r["takes"][-1]["eq"]["name"] == "Мій"
+    assert svc._export_filters(CID, GID, take, False) == eq.to_ffmpeg(eq.validate(PROFILE))
+    with pytest.raises(StudioError):
+        svc.set_take_eq(CID, GID, LID, f, {"name": "", "bands": []})
+    r = svc.set_take_eq(CID, GID, LID, f, None)
+    assert r["takes"][-1]["eq"] is None
+    assert svc._export_filters(CID, GID, take, False) == eq.to_ffmpeg(svc.eq.effective(CID, GID))
+    n = len(r["history"])
+    assert len(svc.set_take_eq(CID, GID, LID, f, None)["history"]) == n   # повторне скидання — без запису
+
+
+def test_take_eq_reexports_approved_and_survives_reload(svc):
+    from studio.catalog import duration
+    from test_studio_core import _take2s
+    f = _take2s(svc)
+    game = TMP_ROOT / "game-files/Units/orc/peon/peonyes1.wav"
+    svc.approve(CID, GID, LID, f, trim=False)
+    assert duration(game) > 1.9
+    svc.set_take_eq(CID, GID, LID, f, PROFILE)          # одразу перекопіювалось, відбиток оновився
+    e = svc.store(CID).entry(GID, LID)
+    assert not svc.is_stale(CID, GID, e)
+    assert duration(game) > 1.9 and duration(TMP_ROOT / "audio/self-recorded" / CID / GID / f) > 1.9
+    t = svc.line_json(CID, GID, svc.line(CID, GID, LID))["takes"][-1]
+    assert t["eq"]["name"] == "Мій"
+
+
+def test_api_take_eq(api, svc):  # noqa: F811
+    from test_studio_core import _take2s
+    f = _take2s(svc)
+    code, r = api("/api/take/eq", {"cid": CID, "gid": GID, "lid": LID, "file": f, "profile": PROFILE})
+    assert code == 200 and r["takes"][-1]["eq"]["name"] == "Мій"
+    assert api("/api/take/eq", {"cid": CID, "gid": GID, "lid": LID, "file": "nope.wav", "profile": PROFILE})[0] == 400
+    code, r = api("/api/take/eq", {"cid": CID, "gid": GID, "lid": LID, "file": f, "profile": None})
+    assert code == 200 and r["takes"][-1]["eq"] is None

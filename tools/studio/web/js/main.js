@@ -11,6 +11,7 @@ import "./install.js";
 import "./keys.js";
 import "./voices.js";
 import "./tabs.js";
+import { takeEqSetup } from "./take-eq.js";
 import { Rec } from "./rec.js";
 import { settingsSetup } from "./settings.js";
 import { S, cur } from "./state.js";
@@ -19,6 +20,7 @@ import { $, esc } from "./util.js";
 import { drawWave, waves } from "./wave.js";
 
 eqSetup();
+takeEqSetup();
 
 /** Налагоджувальна поверхня для e2e-тестів (page.evaluate); застосунок її не використовує. */
 window.__studio = { S, EQ, Rec, waves, cur, takeRow, clipCheck, stopPlay, eqLoad, get playing() { return playing; } };

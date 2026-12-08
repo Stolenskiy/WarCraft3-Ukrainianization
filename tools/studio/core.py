@@ -9,6 +9,7 @@
         "takes": [{"file", "created", "deleted": iso | None,    # deleted → лежить у _deleted/
                    "trim": {"start": sec, "end": sec},           # trim — необов'язкове ручне обрізання
                    "tempo": 1.15,                                # tempo — необов'язкове прискорення 0.8–1.3
+                   "eq": {name, enabled, gain_db, amount, bands}, # eq — необов'язковий профіль EQ дубля
                    "peak_db": dBFS, "clipped": bool,             # необов'язкові (старі дублі без них)
                    "source": "ai", "engine", "ai_file"}],        # лише дублі, взяті з ШІ-варіантів (ai.py)
         "original": {"lang": "ru"|"en", "ts": iso} | None,   # «Залишити оригінал» (взаємовиключно з approved)
@@ -28,6 +29,10 @@
 
 Темп (tempo, 0.8–1.3, немає ключа = 1.0): ffmpeg atempo зберігає висоту голосу; файл дубля не
 змінюється, зміна темпу затвердженого дубля одразу перезаписує копію для гри (як trim).
+
+EQ дубля (eq, немає ключа = груповий профіль): повний профіль (eq.validate) ЗАМІНЮЄ груповий EQ
+у _export_filters; файл дубля не змінюється, зміна на затвердженому дублі одразу перезаписує
+копію для гри (як trim/tempo); скидання повертає груповий профіль.
 
 Налаштування обробки — data/studio/settings.json {auto_trim, denoise, loudness} (proc.SettingsStore;
 GET/POST /api/settings). Ланцюжок копії для гри (_export_filters, ЄДИНИЙ для затвердження, перезапису

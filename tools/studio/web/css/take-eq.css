@@ -1,0 +1,8 @@
+/* Діалог EQ окремого дубля (take-eq.js): модальний <dialog> із редактором eq-editor.js. */
+#takeEq { width: min(560px, 94vw); max-height: 88vh; border: 1px solid var(--line); border-radius: 10px;
+  padding: 0; background: var(--bg, #16181d); color: inherit; }
+#takeEq::backdrop { background: rgba(0, 0, 0, 0.55); }
+#takeEq .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+#takeEq .modal-head h3 { margin: 0; font-size: 15px; }
+#takeEq .modal-body { padding: 12px 16px; overflow-y: auto; display: grid; gap: 10px; }
+#takeEq .takeeq-foot { display: flex; gap: 8px; justify-content: flex-end; padding: 10px 16px; border-top: 1px solid var(--line); }

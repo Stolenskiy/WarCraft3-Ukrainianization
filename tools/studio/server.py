@@ -27,6 +27,7 @@ API:
                                              peak_db,clipped,fit,score,score_parts,rank,best}]` — рейтинг і темп під оригінал, aifit.rank)
   POST /api/trim      {cid,gid,lid,file,start,end[,auto_trim]}   ручне обрізання дубля (секунди; null,null — скинути)
   POST /api/tempo     {cid,gid,lid,file,tempo}     темп дубля 0.8–1.3 (atempo, висота та сама; null/1 — скинути)
+  POST /api/take/eq   {cid,gid,lid,file,profile|null}  EQ дубля: профіль замінює груповий (null — скинути)
   GET  /api/settings                         {auto_trim, denoise, loudness} (data/studio/settings.json)
   POST /api/settings  {auto_trim?,denoise?,loudness?}  змінити (булеві); діє на нові експорти, обрані файли
                                              оновлює /api/eq/reexport

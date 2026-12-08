@@ -1,6 +1,6 @@
 /* Web Audio: контекст, декодування, програвання черги, «Як у грі». */
 import { charUrl } from "./character.js";
-import { EQ, eqChip, eqConnect, eqMatch } from "./eq-live.js";
+import { EQ, eqChip, eqConnect, eqMatch, playProf } from "./eq-live.js";
 import { S } from "./state.js";
 import { toast } from "./toast.js";
 import { sleep } from "./util.js";
@@ -44,7 +44,8 @@ export async function play(items) {
       await S.eqReady;
       const cu = await charUrl(it.id.slice(5));
       if (cu) { try { wbuf = await loadBuf(cu); key = cu; } catch { toast("Голос персонажа не підготувався — звучить без нього", true); } }
-      if (EQ.prof && (EQ.prof.enabled || wbuf)) await eqMatch(buf, key, wbuf);
+      const pf = playProf(it.id);                        // EQ дубля (свіій) або груповий
+      if (pf && (pf.enabled || wbuf)) await eqMatch(buf, key, wbuf, pf);
       if (playToken !== token) return;
     }
     await new Promise((res) => {
