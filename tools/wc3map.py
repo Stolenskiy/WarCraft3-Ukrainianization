@@ -234,7 +234,8 @@ def build_map(header_0x200, files, listfile_names=None):
     packed = bytearray()
     for blob in blobs:
         packed += blob
-        blocks.append((cur, len(blob), len(blob), FLAG_EXISTS))
+        # single-unit без стиснення: read_block читає вміст напряму (без таблиці секторів)
+        blocks.append((cur, len(blob), len(blob), FLAG_EXISTS | FLAG_SINGLE_UNIT))
         cur += len(blob)
 
     # hash table
@@ -265,7 +266,7 @@ def build_map(header_0x200, files, listfile_names=None):
                          hash_count,
                          len(names))
     out = bytearray(header_0x200)
-    out += header
+    out += b"MPQ\x1a" + header              # magic (4) + поля (28) = 0x20 байтів заголовка MPQ
     out += ht_raw
     out += bt_raw
     out += packed
@@ -353,6 +354,8 @@ def rebuild_map(src_path, overrides=None):
     by_block = {}
     for h in m.hash_table:
         if h[0] == 0xFFFFFFFF and h[1] == 0xFFFFFFFF and h[3] == 0xFFFFFFFF:
+            continue
+        if h[3] >= len(m.block_table):   # битий хеш-запис (за межами таблиці блоків) — як у entries
             continue
         by_block.setdefault(h[3], []).append(h)
 

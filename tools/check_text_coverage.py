@@ -8,12 +8,16 @@
     (у звіті позначено). Якщо є повний кеш (`HEAD-full.json` + `textpack/<sha>/full/files/`), додатково звіряються
     кампанії (карти `classic/{roc,tft}/*.w3m|x` — рядки `war3map.wts` всередині карти, EN-оригінали з CASC гри) і
     фільми (субтитри `movies/captions/*.srt` vs EN-субтитри CASC). Немає повного кешу → примітка в звіті.
+    Рядок карти, наявний у власній таблиці tools/campaign_translations.py, рахується перекладеним
+    (власні переклади накладаються на upstream-карту під час збірки, tools/textpack.py build).
   * EN — власні файли гри: Units/*.txt читаються з CASC (tools/casc_read.py, PyCASC) у кеш
     `data/local/cache/own-en/`; UI framedef — з раніше витягнутого шаблону `data/local/cache/own/own-fdf/`.
     Немає гри/PyCASC → режим без EN-бази: рахуємо лише порожні значення UA (покриття не вираховується).
 Рядок = пара (id секції, ключ) у *.txt, id у *.fdf, запис `STRING n` у war3map.wts або субтитр у *.srt.
 Не перекладені: значення відсутнє або збігається з EN.
 Ключі гарячих клавіш (hotkey/researchhotkey/unhotkey) не перекладаються — з підрахунку виключені.
+Титри-карти Blizzard, згадки «Blizzard Entertainment» та службові «(null)» — окремим розділом
+«Поза підрахунком»; карти з pkware-компресією, які wc3map.py поки не читає, — там само.
 Звіт пишеться в data/local/ (gitignored), у консоль — коротке зведення.
 """
 from __future__ import annotations
@@ -26,6 +30,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python -I` не додає теку скрипта
+import campaign_translations  # noqa: E402
 import fdf_strings  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -166,24 +171,49 @@ def parse_srt(path: Path) -> list[str]:
 
 
 def compare_map(name: str, en_p: Path, ua_p: Path) -> dict | None:
-    """Рядки war3map.wts всередині карти: перекладено / лишилось EN. None = карту не вдалося прочитати."""
+    """Рядки war3map.wts всередині карти: перекладено / лишилось EN. None = карту не вдалося прочитати.
+
+    Рядок вважається перекладеним, якщо його переклав upstream АБО якщо він є у власній таблиці
+    campaign_translations.STRINGS (власні переклади накладаються на upstream-карту під час збірки).
+    «Blizzard Entertainment» — торговельна марка, «(null)» — артефакт редактора: обидва поза підрахунком."""
     try:
         import wc3map
         en = wc3map.parse_wts(wc3map.MapArchive(en_p).read_file("war3map.wts"))
         ua = wc3map.parse_wts(wc3map.MapArchive(ua_p).read_file("war3map.wts"))
     except Exception as ex:
         return {"error": str(ex)}
-    misses, ok = [], 0
+    misses, ok, skip, placeholder, own_used = [], 0, 0, 0, 0
+    own = campaign_translations.STRINGS.get(name, {})
     for k in sorted(en):
         ev = en[k]
-        if not translatable(ev):
+        if ev.strip() in campaign_translations.KEEP_EN:
+            skip += 1
+            continue
+        if not translatable(ev) or ev.strip() in campaign_translations.PLACEHOLDERS:
+            placeholder += ev.strip() in campaign_translations.PLACEHOLDERS
             continue
         uv = ua.get(k, "")
-        if not uv.strip() or _norm(uv) == _norm(ev):
+        if campaign_translations.text_key(ev) in own:
+            ok += 1
+            own_used += 1
+        elif not uv.strip() or _norm(uv) == _norm(ev):
             misses.append((f"STRING {k}", "", "лишилось англійським", ev))
         else:
             ok += 1
-    return {"misses": misses, "ok": ok, "en": ok + len(misses), "ua_only": sorted(set(ua) - set(en))}
+    return {"misses": misses, "ok": ok, "en": ok + len(misses), "skip": skip, "placeholder": placeholder,
+            "own": own_used, "ua_only": sorted(set(ua) - set(en))}
+
+
+def count_map_strings(name: str, en_p: Path) -> int | str:
+    """Кількість ігрових EN-рядків у карті (для рядка звіту «поза підрахунком»)."""
+    try:
+        import wc3map
+        s = wc3map.parse_wts(wc3map.MapArchive(en_p).read_file("war3map.wts"))
+    except Exception:
+        return "—"
+    return sum(1 for v in s.values()
+               if v.strip() not in campaign_translations.PLACEHOLDERS
+               and v.strip() not in campaign_translations.KEEP_EN and translatable(v))
 
 
 def compare_srt(en_p: Path, ua_p: Path) -> dict:
@@ -201,8 +231,9 @@ def compare_srt(en_p: Path, ua_p: Path) -> dict:
     return {"misses": misses, "ok": ok, "en": ok + len(misses)}
 
 
-def full_parts(files: list, en_missing: list[str], log=print) -> bool:
-    """Кампанії та фільми з повного upstream-кешу vs EN-оригінали гри (CASC). True = повний кеш є."""
+def full_parts(files: list, en_missing: list[str], excluded: list, log=print) -> bool:
+    """Кампанії та фільми з повного upstream-кешу vs EN-оригінали гри (CASC). True = повний кеш є.
+    Титри-карти та карти, які не читає wc3map.py, йдуть в excluded (окремо від підрахунку покриття)."""
     head = ROOT / "data/local/cache/textpack/HEAD-full.json"
     try:
         commit = json.loads(head.read_text(encoding="utf-8"))["commit"]
@@ -211,15 +242,19 @@ def full_parts(files: list, en_missing: list[str], log=print) -> bool:
     up = ROOT / "data/local/cache/textpack" / commit / "full/files"
     if not up.is_dir():
         return False
+    tally = {"skip": 0, "placeholder": 0}
 
     def add(rel: str, cat: str, res: dict | None) -> None:
         if res is None:
             return
         if "error" in res:
-            en_missing.append(f"{rel} ({res['error']})")
+            excluded.append({"rel": rel, "en": "—", "why": f"не читається wc3map.py: {res['error']}"})
             return
+        tally["skip"] += res.get("skip", 0)
+        tally["placeholder"] += res.get("placeholder", 0)
+        src = "upstream full + CASC" + (" + власні" if res.get("own") else "")
         files.append({"rel": rel, "category": cat, "en": res["en"], "ok": res["ok"],
-                      "miss": len(res["misses"]), "source": "upstream full + CASC", "misses": res["misses"]})
+                      "miss": len(res["misses"]), "source": src, "misses": res["misses"]})
 
     if (up / "movies/captions").is_dir():
         en_srt = casc_extract_dir("war3.w3mod\\_locales\\enus.w3mod\\movies\\captions",
@@ -247,11 +282,22 @@ def full_parts(files: list, en_missing: list[str], log=print) -> bool:
             for p in sorted(d.iterdir()):
                 if p.suffix.lower() not in (".w3m", ".w3x"):
                     continue
+                rel = f"classic/{sub}/{p.name}"
                 en_p = en_maps / ("frozenthrone/" + p.name if sub == "tft" else p.name) if en_maps else None
                 if en_p is None or not en_p.is_file():
-                    en_missing.append(f"classic/{sub}/{p.name}")
+                    en_missing.append(rel)
                     continue
-                add(f"classic/{sub}/{p.name}", cat, compare_map(p.name, en_p, p))
+                if p.name in campaign_translations.CREDITS_MAPS:
+                    excluded.append({"rel": rel, "en": count_map_strings(p.name, en_p),
+                                     "why": "титри: перелік співробітників Blizzard — свідомо не перекладається"})
+                    continue
+                add(rel, cat, compare_map(p.name, en_p, p))
+    if tally["skip"]:
+        excluded.append({"rel": "«Blizzard Entertainment» (рядок у картах)", "en": tally["skip"],
+                         "why": "торговельна марка — однакова в усіх локалізаціях"})
+    if tally["placeholder"]:
+        excluded.append({"rel": "«(null)» (рядок у картах)", "en": tally["placeholder"],
+                         "why": "артефакт редактора, гравцю не показується"})
     return True
 
 
@@ -289,17 +335,20 @@ def compare_fdf(name: str, en_p: Path, ua_p: Path, up_p: Path | None) -> dict:
     en = {e["id"]: e["value"] for e in fdf_strings.extract(en_p)["entries"]}
     ua = {e["id"]: e["value"] for e in fdf_strings.extract(ua_p)["entries"]}
     up = {e["id"]: e["value"] for e in fdf_strings.extract(up_p)["entries"]} if up_p else {}
-    miss, why = [], {}
+    miss, why, brand = [], {}, 0
     for ident, ev in en.items():
         uv = ua.get(ident, "")
         if ev == ident:                      # значення-заглушка дорівнює id («CLAN_RESULT_NOTENOUGH») — не текст
+            continue
+        if ident in campaign_translations.FDF_KEEP_EN:   # торговельна марка — поза підрахунком
+            brand += 1
             continue
         if translatable(ev) and (not uv.strip() or uv == ev):
             miss.append((ident, "", "лишилось англійським", ev))
             why[ident] = ("немає в upstream" if ident not in up
                           else sorted(FMT_RE.findall(up[ident])) != sorted(FMT_RE.findall(ev))
                           and "інші %-специфікатори" or "upstream дорівнює EN")
-    return {"rel": f"UI/framedef/{name}", "misses": miss, "why": why,
+    return {"rel": f"UI/framedef/{name}", "misses": miss, "why": why, "brand": brand,
             "ids": len(en), "ua_only": sorted(set(ua) - set(en))}
 
 
@@ -315,8 +364,8 @@ def _render_misses(misses: list, limit: int) -> list[str]:
     return out
 
 
-def report(target_id: str, files: list, en_missing: list[str], full_note: bool, out_path: Path,
-           upstream: str, limit: int) -> dict:
+def report(target_id: str, files: list, en_missing: list[str], excluded: list, full_note: bool,
+           out_path: Path, upstream: str, limit: int) -> dict:
     by_cat: dict[str, dict[str, int]] = {}
     for f in files:
         c = by_cat.setdefault(f["category"], {"en": 0, "ok": 0, "miss": 0})
@@ -335,6 +384,13 @@ def report(target_id: str, files: list, en_missing: list[str], full_note: bool, 
          ""]
     if en_missing:
         L += ["Файли UA-паку без EN-бази (не рахуються в покритті): " + ", ".join(en_missing), ""]
+    if excluded:
+        L += ["## Поза підрахунком", "",
+              "Свідомо не перекладаються (титри Blizzard, торгова марка) або не читаються wc3map.py:", "",
+              "| файл / значення | EN-рядків | причина |", "|---|---|---|"]
+        for e in excluded:
+            L.append(f"| {e['rel']} | {e['en']} | {e['why']} |")
+        L += [""]
     if full_note:
         L += ["> Кампанії та фільми НЕ перевірені: у light-кеші upstream немає тек classic/movies. "
               "Для повного покриття виконайте `make install-text FULL=1` (без APPLY — лише план/збірка) "
@@ -406,6 +462,7 @@ def run(target_id: str, out_path: Path, limit: int, log=print) -> int:
         for p in sorted((up_files / "doodads").glob("*.txt")):
             en_missing.append(f"doodads/{p.name} (EN-версії в грі немає)")
 
+    excluded: list = []
     if en_fdfs and (build / "UI/framedef").is_dir():
         for p in sorted((build / "UI/framedef").glob("*.fdf")):
             en_p = next(en_fdfs.glob(p.name), None)
@@ -414,14 +471,20 @@ def run(target_id: str, out_path: Path, limit: int, log=print) -> int:
                 en_missing.append(f"UI/framedef/{p.name}")
                 continue
             r = compare_fdf(p.name, en_p, p, up_p)
-            files.append({"rel": r["rel"], "category": "UI (framedef)", "en": r["ids"], "ok": r["ids"] - len(r["misses"]),
+            brand = r.pop("brand", 0)
+            if brand:
+                excluded.append({"rel": r["rel"], "en": brand,
+                                 "why": "торговельні марки Blizzard/Battle.net — однакова в усіх локалізаціях"})
+            files.append({"rel": r["rel"], "category": "UI (framedef)", "en": r["ids"] - brand,
+                          "ok": r["ids"] - brand - len(r["misses"]),
                           "miss": len(r["misses"]), "source": "build", "misses": r["misses"], "why": r["why"]})
     elif en_fdfs is None:
         log("УВАГА: немає EN-шаблону framedef (data/local/cache/own/own-fdf) — UI не перевірено")
 
-    has_full = full_parts(files, en_missing, log=log)
+    has_full = full_parts(files, en_missing, excluded, log=log)
 
-    tot = report(target_id, files, en_missing, full_note=not has_full, out_path=out_path, upstream=commit[:10], limit=limit)
+    tot = report(target_id, files, en_missing, excluded, full_note=not has_full,
+                 out_path=out_path, upstream=commit[:10], limit=limit)
     log(f"EN-рядків {tot['en']}, перекладено {tot['ok']}, не перекладено {tot['miss']}"
         + (f" ({100.0 * tot['ok'] / tot['en']:.1f}%)" if tot["en"] else ""))
     log(f"звіт: {out_path}")

@@ -7,7 +7,8 @@
   * add_hotkey_markers: Classic 1.31 показує гарячі клавіші лише розміткою в Tip; Reforged-переклад її не має.
   * build_fdf131: FDF формату 1.31 = структура (id, порядок, CRLF/BOM) з власних файлів гри + значення upstream.
   * build: готове дерево встановлення для цілі (data/targets/*.json) у `data/local/cache/build/<ціль>/`.
-    Далі наші правки (tools/text_overrides.py, data/text-overrides/units.json) і, якщо в теці гри є патч балансу
+    Далі наші правки (tools/text_overrides.py, data/text-overrides/units.json; власні переклади рядків
+    кампанійних карт — tools/campaign_translations.py) і, якщо в теці гри є патч балансу
     репаку (WC3Patcher), зведення з ним (tools/repack_merge.py): його нові підказки/характеристики інакше ховаються.
 Помилка розкладу upstream (немає Units/*.txt тощо) → TextPackError ДО будь-якого запису в гру.
 """
@@ -28,6 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python -I` не додає теку скрипта
+import campaign_translations  # noqa: E402
 import fdf_strings  # noqa: E402
 import repack_merge  # noqa: E402
 import text_overrides  # noqa: E402
@@ -440,6 +442,15 @@ def build(target: dict, up: dict, game: Path | None = None, fdf_template: Path |
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(new.encode("utf-8"))
             res.files[rel] = dst
+        elif top == "classic" and campaign_translations.applies(rel):
+            # власні переклади рядків усередині кампанійних карт (war3map.wts):
+            # карта з upstream-кешу патчиться й пишеться в дерево збірки
+            dst = out / rel
+            st_map = campaign_translations.patch_map(f, dst)
+            res.files[rel] = dst
+            cm = res.stats.setdefault("campaign", {"maps": 0, "strings": 0})
+            cm["maps"] += 1
+            cm["strings"] += st_map["applied"]
         else:
             res.files[rel] = f
     res.stats["hotkeys"] = st

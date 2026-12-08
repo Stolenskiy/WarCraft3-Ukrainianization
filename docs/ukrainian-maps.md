@@ -57,8 +57,14 @@
 
 - 203/203 melee-мапи з CASC (`maps/*.w3m`, `maps/frozenthrone/*.w3x`),
   у т.ч. `_lv`-варіанти та бонусні (Candy War, Worm War, TD-мапи тощо).
-- Не перекладалися: кампанійні мапи (`classic/roc`, `classic/tft` — окрема
-  історія), 4 Community-мапи лаунчера (їх немає в CASC).
+- Кампанійні мапи (`classic/roc`, `classic/tft`): базово перекладені upstream-паком
+  (warcraft-in-ua), останні неперекладені рядки (імена мовників, цілі завдань,
+  підказки) — власна таблиця `tools/campaign_translations.py`; її накладає на
+  upstream-карти `tools/textpack.py` під час збірки, облік —
+  `tools/check_text_coverage.py` (покриття тексту 100%; титри-карти Blizzard,
+  сама торгова марка та 4 pkware-мапи, які wc3map.py поки не читає, — окремо
+  у звіті «Поза підрахунком»).
+- Не перекладалися: 4 Community-мапи лаунчера (їх немає в CASC).
 - Повний список «файл → назва» — `/tmp/wc3-maps-uk/build-report.json`
   (перезбирається скриптом), назви також у `tools/map_translations.py`.
 

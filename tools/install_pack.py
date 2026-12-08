@@ -217,6 +217,9 @@ def run(target_id: str, parts: list[str], *, apply: bool = False, full: bool = F
             if rp:
                 out(f"  патч балансу репаку: додано ключів {rp['keys']}, секцій {rp['sections']}, характеристик в описах "
                     f"{rp['stats']} (англійською лишилось {rp['english']})")
+            cm = res.stats.get("campaign")
+            if cm:
+                out(f"  кампанійні карти: власні переклади рядків — {cm['maps']} карт, {cm['strings']} рядків")
             for name, r in res.stats.get("fdf", {}).items():
                 out(f"  FDF 1.31 {name}: id {r['ids']}, перекладено {r['translated']}, лишились англійськими: "
                     f"немає в upstream {len(r['missing_in_upstream'])}, інші %-специфікатори {len(r['format_mismatch'])}")

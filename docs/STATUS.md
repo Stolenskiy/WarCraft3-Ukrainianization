@@ -3,9 +3,13 @@
 > Ліміт — 40 рядків. Нотатки гілки — у `docs/status/<гілка>.md`; їх зводять сюди під час злиття
 > (і видаляють нотатку). Історія — в git log; рішення з наслідками — `docs/decisions/`.
 
-_Оновлено: 2026-11-22_
+_Оновлено: 2026-12-08_
 ## Готово
 - Текстова українізація гри (меню 1.31, тексти, 203 карти) — встановлена (`docs/install-local.md`).
+- Кампанії: власні переклади останніх неперекладених рядків карт (tools/campaign_translations.py —
+  таблиця «відбиток EN-тексту → UA», накладається на upstream-карти під час збірки textpack.build);
+  покриття тексту 100% (титри-карти, «Blizzard Entertainment»/Battle.net і pkware-карти — окремо у звіті,
+  `tools/check_text_coverage.py`).
 - feat/text-pack: єдиний `install --target classic-1.31|reforged|legacy --parts text,voice` (текст з найновішого upstream у gitignored кеш, клавіші, FDF 1.31; ADR 0006, `docs/install/`). Reforged/legacy НЕ перевірені.
 - ADR 0005: тексти оригіналів — лише `data/local/` (`make transcripts-local`). Voice bible для 4 рас (`docs/voice-bible/`), тексти peon звірені.
 - Студія запису v3 (`tools/studio/`): усі раси, дублі/кошик/undo, вибір для гри, оригінал RU/EN.
