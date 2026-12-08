@@ -273,7 +273,8 @@ def test_build_classic_applies_hotkeys_fdf_fonts(net, tmp_path):
     assert f"({K}A|r)" in res.files["Units/commandstrings.txt"].read_text(encoding="utf-8")
     assert res.stats["hotkeys"]["markers_added"] == 2
     assert res.files["fonts/frizqt__.ttf"].read_bytes() == b"CYR" and res.stats["fonts"] == ["frizqt__.ttf"]
-    assert "Гаразд" in res.files["UI/framedef/globalstrings.fdf"].read_text(encoding="utf-8")
+    # наш fdf131-override (з підсвіченою літерою, як у всіх кнопок) має перевагу над upstream «Гаразд»
+    assert "|CffffffffГ|Rаразд" in res.files["UI/framedef/globalstrings.fdf"].read_text(encoding="utf-8")
 
 
 def test_build_classic_without_template_skips_not_breaks(net, tmp_path):
