@@ -27,11 +27,13 @@ function curve(P, amount) {
   return Array.from(fr, (f, i) => `${i ? "L" : "M"}${px(f).toFixed(1)},${py(clamp(20 * Math.log10(Math.max(1e-4, tot[i])), -DB - 2, DB + 2)).toFixed(1)}`).join("");
 }
 
+const pathIds = (id) => (id === "eqCurve" ? ["eqRef", "eqLine"] : [`${id}Ref`, `${id}Line`]);   // група зберігає старі id (тести/CSS)
+
 export function eqSvg(st = EQ, id = "eqCurve") {
   const grid = [-12, -6, 0, 6, 12].map((db) => `<line class="g${db ? "" : " z"}" x1="${PL}" x2="${W - PR}" y1="${py(db)}" y2="${py(db)}"/><text class="t" x="${PL - 4}" y="${py(db) + 3}" text-anchor="end">${db > 0 ? "+" : ""}${db}</text>`).join("")
     + [[100, "100"], [1000, "1k"], [10000, "10k"]].map(([f, t]) => `<line class="g" x1="${px(f)}" x2="${px(f)}" y1="${PT}" y2="${H - PB}"/><text class="t" x="${px(f)}" y="${H - 5}" text-anchor="middle">${t}</text>`).join("");
   const nodes = st.prof.bands.map((b, i) => `<g class="eq-node${st.sel === i ? " sel" : ""}" data-node="${i}" tabindex="0" role="slider" aria-valuemin="${hasGain(b) ? -DB : F0}" aria-valuemax="${hasGain(b) ? DB : F1}"><circle class="hit" r="14"/><circle class="dot" r="6" fill="${COLORS[i % COLORS.length]}"/></g>`).join("");
-  return `<svg id="${id}" class="eq-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="Крива еквалайзера 20 Гц – 11 кГц, ±12 дБ. Вузли: тягніть, колесо — Q, стрілки — крок.">${grid}<path id="${id}Ref" class="eq-ref"/><path id="${id}Line" class="eq-line"/>${nodes}</svg>`;
+  return `<svg id="${id}" class="eq-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="Крива еквалайзера 20 Гц – 11 кГц, ±12 дБ. Вузли: тягніть, колесо — Q, стрілки — крок.">${grid}<path id="${pathIds(id)[0]}" class="eq-ref"/><path id="${pathIds(id)[1]}" class="eq-line"/>${nodes}</svg>`;
 }
 
 export function eqTable(st = EQ) {
@@ -48,8 +50,9 @@ export function eqDraw(st = EQ, svgId = "eqCurve", boxSel = "#eq") {
   const P = st.prof, svg = document.getElementById(svgId);
   if (!svg || !P) return;
   const amt = P.amount ?? 1;
-  document.getElementById(svgId + "Line").setAttribute("d", curve(P, amt));
-  document.getElementById(svgId + "Ref").setAttribute("d", amt !== 1 ? curve(P, 1) : "");
+  const [refId, lineId] = pathIds(svgId);
+  document.getElementById(lineId).setAttribute("d", curve(P, amt));
+  document.getElementById(refId).setAttribute("d", amt !== 1 ? curve(P, 1) : "");
   svg.classList.toggle("off", !(P.enabled && amt > 0 && !st.bypass));
   P.bands.forEach((b, i) => {
     const g = svg.querySelector(`[data-node="${i}"]`);
