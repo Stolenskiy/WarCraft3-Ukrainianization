@@ -1,0 +1,217 @@
+{
+ "Units/nightelf/archer/archeryes2.wav": {
+  "dur": 1.584,
+  "peak_db": -0.26,
+  "sha256": "e6b5938af21d1eae6c6680bcc5f1d2625ebbd7ec9a4827146153dbd32615124f"
+ },
+ "Units/orc/grunt/gruntwhat1.wav": {
+  "dur": 0.724,
+  "peak_db": -0.26,
+  "sha256": "8aab94af3717fbbac1eb55c0ceb4476e9f58586afc3c773d9810cb8b0ec421c4"
+ },
+ "Units/orc/grunt/gruntwhat3.wav": {
+  "dur": 1.25,
+  "peak_db": -0.26,
+  "sha256": "a82d1f914137f25584224783d3c21ca0409271a35bcda3d2be41fef1b27c4e4e"
+ },
+ "Units/orc/grunt/gruntwhat4.wav": {
+  "dur": 2.115,
+  "peak_db": -0.26,
+  "sha256": "dd5ca7b421cd061bfd473a6082f0f144e6ed1dcf12e0e765e92e30e3058ed28f"
+ },
+ "Units/orc/grunt/gruntyes1.wav": {
+  "dur": 1.253,
+  "peak_db": -2.29,
+  "sha256": "812fec8ed2c584f340ad9048d2a80508c72fccf0847dc92a6c7e28d780668edb"
+ },
+ "Units/orc/grunt/gruntyes2.wav": {
+  "dur": 1.113,
+  "peak_db": -0.26,
+  "sha256": "ee520f1e7fdae3cbef03bde92327f7bbb283796892b28e29b78534bbc09c3c25"
+ },
+ "Units/orc/grunt/gruntyes3.wav": {
+  "dur": 1.263,
+  "peak_db": -2.17,
+  "sha256": "60928d01db7a31558f1c2ca18f7f74f1239f164adbd14a2b07af1389b39f4348"
+ },
+ "Units/orc/peon/peonpissed1.wav": {
+  "dur": 1.128,
+  "peak_db": -0.26,
+  "sha256": "173cd96d153a1c63b076e0f88278a891ddce04082ee0f8fc99f2b0e3dc6e3bc6"
+ },
+ "Units/orc/peon/peonpissed2.wav": {
+  "dur": 1.758,
+  "peak_db": -0.26,
+  "sha256": "b0f79ee7b0cf0fad1c401dbb1256bc9063953d46dd489f12b10d3f52ee536a78"
+ },
+ "Units/orc/peon/peonpissed3.wav": {
+  "dur": 1.71,
+  "peak_db": -0.26,
+  "sha256": "5fa0d6cc6b27cc6ae8bfea15c611e29e7081c49e28e5c7fd29b2fe5f3bbf85a2"
+ },
+ "Units/orc/peon/peonpissed4.wav": {
+  "dur": 2.327,
+  "peak_db": -0.3,
+  "sha256": "42b825612e2dce630cd2592f90a5ca5074771eb03908b7b3d318d0eb466d8014"
+ },
+ "Units/orc/peon/peonready1.wav": {
+  "dur": 2.071,
+  "peak_db": -0.26,
+  "sha256": "9a73aa5766c759e06091083a2e47c5229d93936afdfec893c3b5d1f7b3b8c691"
+ },
+ "Units/orc/peon/peonwarcry1.wav": {
+  "dur": 1.592,
+  "peak_db": -0.26,
+  "sha256": "6417f6b8929fe969fc423a0f9687d607b7261d9904686031b0b3650cb3ec4d69"
+ },
+ "Units/orc/peon/peonwhat1.wav": {
+  "dur": 0.954,
+  "peak_db": -0.26,
+  "sha256": "3cd1f9ec2e3ce17c97f732ffb6b7f4bad63c86f8b893f53547fb0d071120a31f"
+ },
+ "Units/orc/peon/peonwhat2.wav": {
+  "dur": 1.043,
+  "peak_db": -3.31,
+  "sha256": "d3d8fc6072ece152dac7e4845c0ceeec85ab90af85ce83b7a217e85b3eb95cc7"
+ },
+ "Units/orc/peon/peonwhat3.wav": {
+  "dur": 1.512,
+  "peak_db": -0.26,
+  "sha256": "07bdee7307810601c88ade24b960cc6b5ffbae180d64f83f39f33e171f4e957f"
+ },
+ "Units/orc/peon/peonwhat4.wav": {
+  "dur": 2.745,
+  "peak_db": -0.26,
+  "sha256": "f69754dd375e1f64cae9791b3150b7466856da456ffd6431c8bb0c5170c82e23"
+ },
+ "Units/orc/peon/peonyes1.wav": {
+  "dur": 1.672,
+  "peak_db": -2.63,
+  "sha256": "35cfc25c50aadd77984429d099d08fe716332d20d6f9b8d713affd6bfe0fb515"
+ },
+ "Units/orc/peon/peonyes2.wav": {
+  "dur": 1.254,
+  "peak_db": -1.8,
+  "sha256": "de3f0681a4db4c9ab8552aa7084b32911efbf3914ce7700cbba32f6a7ac4481c"
+ },
+ "Units/orc/peon/peonyes3.wav": {
+  "dur": 0.885,
+  "peak_db": -2.49,
+  "sha256": "716db86c319c94144c2f665200406f1a7700f6d2f177e580ed78cc3c9434edb4"
+ },
+ "Units/orc/peon/peonyes4.wav": {
+  "dur": 1.857,
+  "peak_db": -0.26,
+  "sha256": "7386a19a82ee2ecb4a299ac5582914178a9b66967962ba3f34943e5b7afb3f1d"
+ },
+ "Units/orc/peon/peonyesattack1.wav": {
+  "dur": 0.869,
+  "peak_db": -0.79,
+  "sha256": "858dfc2a2c71c3859de163cfa7330c9e84f0259e531626f061f20de61ff7272c"
+ },
+ "Units/orc/peon/peonyesattack2.wav": {
+  "dur": 1.386,
+  "peak_db": -0.26,
+  "sha256": "999858784f537715741e7f0ad38490320470c65c5d5782c809bd0056053e3909"
+ },
+ "Units/orc/peon/peonyesattack3.wav": {
+  "dur": 0.965,
+  "peak_db": -2.91,
+  "sha256": "33d70a2e9b5735cbeb273112484dbfc321be8f88dcf01445838e8a2e566ffc9e"
+ },
+ "Units/orc/witchdoctor/witchdoctorpissed1.wav": {
+  "dur": 3.703,
+  "peak_db": -0.84,
+  "sha256": "03dda2106e3566943175f04a918a40170ddf51c85c3a04f1cd2b2305f6adc843"
+ },
+ "Units/orc/witchdoctor/witchdoctorpissed2.wav": {
+  "dur": 2.429,
+  "peak_db": -1.28,
+  "sha256": "a562d966391fe57191e0b7bb3b50ce06a26601caac4c4b7be126d7562de47cf9"
+ },
+ "Units/orc/witchdoctor/witchdoctorpissed3.wav": {
+  "dur": 1.82,
+  "peak_db": -0.26,
+  "sha256": "1d41be28cde4f9769d0f925029990dc7b534402833dfd3a2c79e50cd94a0407a"
+ },
+ "Units/orc/witchdoctor/witchdoctorpissed4.wav": {
+  "dur": 3.319,
+  "peak_db": -0.26,
+  "sha256": "b5d494508f88324238b5eda28f38b5fe681602e7dbe7ed1fe76a3abd55e892f0"
+ },
+ "Units/orc/witchdoctor/witchdoctorpissed5.wav": {
+  "dur": 4.634,
+  "peak_db": -2.36,
+  "sha256": "bef366a88cad328b7d8974ec85f7c7642218c29c21c3a0f9ef34b1e31f75c9f3"
+ },
+ "Units/orc/witchdoctor/witchdoctorpissed6.wav": {
+  "dur": 2.684,
+  "peak_db": -0.28,
+  "sha256": "1ef8782187dfdf89e015c80733d5acfe714d1997c46140abb8c4616308ab0cb5"
+ },
+ "Units/orc/witchdoctor/witchdoctorpissed7.wav": {
+  "dur": 7.135,
+  "peak_db": -0.26,
+  "sha256": "64bcd3376b0f47a3bd1336c0454971e1086cdac42345243107c3ffc2eb69dac7"
+ },
+ "Units/orc/witchdoctor/witchdoctorready1.wav": {
+  "dur": 3.372,
+  "peak_db": -0.26,
+  "sha256": "09b1292f2d2e3e32b1855a55168c90484e696e7642fa98d080f6abee7a19cb02"
+ },
+ "Units/orc/witchdoctor/witchdoctorwarcry1.wav": {
+  "dur": 2.525,
+  "peak_db": -0.26,
+  "sha256": "3336bbcba86eb720d7ff22cfb175e062d0850880795f9232752b369b7f4248cc"
+ },
+ "Units/orc/witchdoctor/witchdoctorwhat1.wav": {
+  "dur": 4.192,
+  "peak_db": -1.35,
+  "sha256": "f8f77936832ffec5e3808be183390dff5a39fb367fc2a6e2e2ff262c58b6d7eb"
+ },
+ "Units/orc/witchdoctor/witchdoctorwhat2.wav": {
+  "dur": 2.364,
+  "peak_db": -0.26,
+  "sha256": "ac048f1147b3c916fc03b9cf2dc4146960f17a11be5e707d03aa28c4d30f73f7"
+ },
+ "Units/orc/witchdoctor/witchdoctorwhat3.wav": {
+  "dur": 3.117,
+  "peak_db": -1.5,
+  "sha256": "c067438af22ee71249d3c037a5335316defb86023e6794c65e8a02ae4107e5dc"
+ },
+ "Units/orc/witchdoctor/witchdoctorwhat4.wav": {
+  "dur": 2.777,
+  "peak_db": -0.26,
+  "sha256": "fd40a8f2b690239ea20e19e0e480666c079ee47c5aace33d8208d12a657f0dff"
+ },
+ "Units/orc/witchdoctor/witchdoctoryes1.wav": {
+  "dur": 3.13,
+  "peak_db": -0.26,
+  "sha256": "c7571b17833b63d300c48a683af67b18ae21446946584f64f3effe8f22e4906c"
+ },
+ "Units/orc/witchdoctor/witchdoctoryes2.wav": {
+  "dur": 1.527,
+  "peak_db": -5.3,
+  "sha256": "570ad7d0d58c6a4bf05af093ea06ad54ba48374db1ad4fc510db3efec6f28ecb"
+ },
+ "Units/orc/witchdoctor/witchdoctoryes3.wav": {
+  "dur": 1.459,
+  "peak_db": -2.11,
+  "sha256": "4debb4cf18caf3e9db17cdae44c0c6110854e95b8839505674ba77bf9f83dadf"
+ },
+ "Units/orc/witchdoctor/witchdoctoryesattack1.wav": {
+  "dur": 2.103,
+  "peak_db": -0.26,
+  "sha256": "8bb407c0ccdcd2f06a27a0e6d800c348e84fad6c3318edd7f3fd14a4f7349af6"
+ },
+ "Units/orc/witchdoctor/witchdoctoryesattack2.wav": {
+  "dur": 1.863,
+  "peak_db": -0.26,
+  "sha256": "ab00a91548b4f3c4f6bfaac6190f371510c67e76d45a5cbccc1536976b0f9b69"
+ },
+ "Units/orc/witchdoctor/witchdoctoryesattack3.wav": {
+  "dur": 1.846,
+  "peak_db": -1.62,
+  "sha256": "54138a8c7577a4f4c3915bf362b4dbc1b829784a0c5c4a6edd2558d9d7b97b6e"
+ }
+}
