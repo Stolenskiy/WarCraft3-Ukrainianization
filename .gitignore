@@ -57,3 +57,4 @@ cov.md
 .docker-nogame/
 Thumbs.db
 desktop.ini
+.idea/
