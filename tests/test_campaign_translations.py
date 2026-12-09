@@ -34,7 +34,7 @@ def test_constants():
 
 def test_applies():
     assert ct.applies(r"classic\roc\human01.w3m")
-    assert not ct.applies("classic/roc/human09.w3m")       # pkware-карт у таблиці немає
+    assert not ct.applies("classic/roc/human09.w3m")       # для цієї карти перекладів немає
     assert not ct.applies("classic/roc/bonuscredits.w3m")  # титри не патчимо
     assert not ct.applies("Units/humanunitstrings.txt")
 

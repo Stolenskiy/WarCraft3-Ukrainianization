@@ -153,57 +153,160 @@ class MapArchive:
                 # sector table is encrypted too
                 nsect = (fsize + self.sector_size - 1) // self.sector_size
                 sect_tbl = decrypt(data[: (nsect + 1) * 4], key)
-                offs = struct.unpack("<%dI" % (nsect + 1), sect_tbl)
-                out = bytearray()
-                for s in range(nsect):
-                    chunk = data[offs[s]:offs[s + 1]]
-                    if flags & FLAG_COMPRESSED and len(chunk) > 0:
-                        if len(chunk) < self.sector_size:
-                            chunk = _decompress_chunk(chunk)
-                    out += chunk
-                data = bytes(out)
-                return data
+                data = sect_tbl + data[(nsect + 1) * 4:]
+                return self._read_sectors(data, fsize, flags)
         if flags & FLAG_SINGLE_UNIT:
             if flags & FLAG_COMPRESSED:
-                if data[:1] == b"\x00":
-                    data = data[1:]
-                else:
-                    data = _pkdecompress(data) or zlib.decompress(data, -15)
+                if csize < fsize:
+                    data = _decompress_chunk(data)     # mask byte + compressed data
+                elif csize > fsize and data[:1] == b"\x00":
+                    data = data[1:]                    # stored with an empty mask byte
             return data
         # multi-sector, not encrypted
+        return self._read_sectors(data, fsize, flags)
+
+    def _read_sectors(self, data, fsize, flags):
         nsect = (fsize + self.sector_size - 1) // self.sector_size
         offs = struct.unpack("<%dI" % (nsect + 1), data[: (nsect + 1) * 4])
         out = bytearray()
         for s in range(nsect):
             chunk = data[offs[s]:offs[s + 1]]
-            if flags & FLAG_COMPRESSED and len(chunk) > 0:
-                if len(chunk) < self.sector_size:
-                    chunk = _decompress_chunk(chunk)
+            # a short final sector can also be stored uncompressed (no mask byte)
+            rem = min(self.sector_size, fsize - s * self.sector_size)
+            if flags & FLAG_COMPRESSED and chunk and len(chunk) < rem:
+                chunk = _decompress_chunk(chunk)
             out += chunk
         return bytes(out)
 
 
-def _pkdecompress(data):
-    """Pkware DCL explode; returns None if unsupported."""
-    return None  # WC3 melee maps do not use pkware in practice
+# ---------------------------------------------------------------------------
+# PKWARE DCL ("implode") explode — decompressor for the MPQ mask bit 0x08.
+# Port of the documented stream format (see StormLib pklib/explode.c).
+# Only CMP_BINARY (type 0) streams — the kind WC3/MPQ produce; bit stream is
+# LSB-first, seeded by the third byte, with fixed prefix-code tables below.
+# ---------------------------------------------------------------------------
+
+_DCL_DIST_BITS = (0x02, 0x04, 0x04, 0x05, 0x05, 0x05, 0x05, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x06,
+                  0x06, 0x06, 0x06, 0x06, 0x06, 0x06, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+                  0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07,
+                  0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08)
+_DCL_DIST_CODE = (0x03, 0x0D, 0x05, 0x19, 0x09, 0x11, 0x01, 0x3E, 0x1E, 0x2E, 0x0E, 0x36, 0x16, 0x26, 0x06, 0x3A,
+                  0x1A, 0x2A, 0x0A, 0x32, 0x12, 0x22, 0x42, 0x02, 0x7C, 0x3C, 0x5C, 0x1C, 0x6C, 0x2C, 0x4C, 0x0C,
+                  0x74, 0x34, 0x54, 0x14, 0x64, 0x24, 0x44, 0x04, 0x78, 0x38, 0x58, 0x18, 0x68, 0x28, 0x48, 0x08,
+                  0xF0, 0x70, 0xB0, 0x30, 0xD0, 0x50, 0x90, 0x10, 0xE0, 0x60, 0xA0, 0x20, 0xC0, 0x40, 0x80, 0x00)
+_DCL_EX_LEN_BITS = (0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8)
+_DCL_LEN_BASE = (0x0000, 0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007,
+                 0x0008, 0x000A, 0x000E, 0x0016, 0x0026, 0x0046, 0x0086, 0x0106)
+_DCL_LEN_BITS = (3, 2, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7)
+_DCL_LEN_CODE = (0x05, 0x03, 0x01, 0x06, 0x0A, 0x02, 0x0C, 0x14, 0x04, 0x18, 0x08, 0x30, 0x10, 0x20, 0x40, 0x00)
+
+
+def _dcl_decode_tabs(start_indexes, length_bits):
+    """Expand each prefix code over all 8-bit lookup windows (pklib GenDecodeTabs)."""
+    tab = [0] * 0x100
+    for i, (code, bits) in enumerate(zip(start_indexes, length_bits)):
+        for idx in range(code, 0x100, 1 << bits):
+            tab[idx] = i
+    return tab
+
+
+_DCL_LENGTH_CODES = _dcl_decode_tabs(_DCL_LEN_CODE, _DCL_LEN_BITS)
+_DCL_DIST_POS_CODES = _dcl_decode_tabs(_DCL_DIST_CODE, _DCL_DIST_BITS)
+
+
+def pkware_explode(data):
+    """Decompress a PKWARE DCL implode stream (including the 2 header bytes)."""
+    if len(data) < 4:
+        raise ValueError("pkware stream too short")
+    if data[0] != 0:  # CMP_BINARY; CMP_ASCII (1) is not produced by WC3/MPQ
+        raise ValueError("pkware ASCII mode unsupported")
+    dsize_bits = data[1]
+    if not 4 <= dsize_bits <= 6:
+        raise ValueError("invalid pkware dictionary size %d" % dsize_bits)
+    dsize_mask = 0xFFFF >> (0x10 - dsize_bits)
+    state = {"bit_buf": data[2], "extra": 0, "pos": 3}   # 16-bit LSB-first bit buffer
+
+    def waste(nbits):
+        """Consume nbits; False = end of input (pklib PKDCL_STREAM_END)."""
+        if nbits <= state["extra"]:
+            state["extra"] -= nbits
+            state["bit_buf"] >>= nbits
+            return True
+        state["bit_buf"] >>= state["extra"]
+        pos = state["pos"]
+        if pos >= len(data):
+            return False
+        state["bit_buf"] |= data[pos] << 8
+        state["pos"] = pos + 1
+        state["bit_buf"] >>= nbits - state["extra"]
+        state["extra"] = state["extra"] - nbits + 8
+        return True
+
+    out = bytearray()
+    while True:
+        if not state["bit_buf"] & 1:                     # literal
+            if not waste(1):
+                raise ValueError("truncated pkware stream")
+            value = state["bit_buf"] & 0xFF              # next 8 bits, then skip them
+            if not waste(8):
+                raise ValueError("truncated pkware stream")
+            out.append(value)
+            continue
+        if not waste(1):
+            raise ValueError("truncated pkware stream")
+        length_code = _DCL_LENGTH_CODES[state["bit_buf"] & 0xFF]
+        if not waste(_DCL_LEN_BITS[length_code]):
+            raise ValueError("truncated pkware stream")
+        extra_len = 0
+        nbits = _DCL_EX_LEN_BITS[length_code]
+        if nbits:
+            extra_len = state["bit_buf"] & ((1 << nbits) - 1)
+            if not waste(nbits):
+                # input may end right at the end marker (length 518)
+                if length_code + extra_len != 0x10E:
+                    raise ValueError("truncated pkware stream")
+                break
+        literal = _DCL_LEN_BASE[length_code] + extra_len + 0x100
+        if literal == 0x305:                             # end-of-stream marker
+            break
+        rep_length = literal - 0xFE                      # 0x100 -> 2 bytes .. 0x304 -> 518
+        dist_pos = _DCL_DIST_POS_CODES[state["bit_buf"] & 0xFF]
+        if not waste(_DCL_DIST_BITS[dist_pos]):
+            raise ValueError("truncated pkware stream")
+        if rep_length == 2:
+            dist = (dist_pos << 2) | (state["bit_buf"] & 0x03)
+            if not waste(2):
+                raise ValueError("truncated pkware stream")
+        else:
+            dist = (dist_pos << dsize_bits) | (state["bit_buf"] & dsize_mask)
+            if not waste(dsize_bits):
+                raise ValueError("truncated pkware stream")
+        start = len(out) - dist - 1
+        if start < 0:
+            raise ValueError("pkware copy before start of output")
+        if start + rep_length > len(out):                # overlapping copy, byte by byte
+            for i in range(rep_length):
+                out.append(out[start + i])
+        else:
+            out += out[start:start + rep_length]
+    return bytes(out)
 
 
 def _decompress_chunk(chunk):
-    """Decompress one MPQ sector (first byte is the compression mask)."""
+    """Decompress one MPQ sector or single-unit blob (first byte is the mask)."""
     mask = chunk[0]
-    if mask & 0x02:  # zlib
+    data = chunk[1:]
+    if mask & 0x08:                       # pkware DCL
+        data = pkware_explode(data)
+    elif mask & 0x01:                     # MPQ huffman (audio/small chunks; not used by maps)
+        raise ValueError("huffman compression unsupported")
+    if mask & 0x02:                       # zlib
         d = zlib.decompressobj(15)
-        out = d.decompress(chunk[1:])
-        out += d.flush()
-        return out
-    if mask & 0x08:  # pkware
-        out = _pkdecompress(chunk[1:])
-        if out is None:
-            raise ValueError("pkware compression unsupported")
-        return out
-    if mask == 0x00:
-        return chunk[1:]
-    raise ValueError("unsupported compression mask 0x%02x" % mask)
+        out = d.decompress(data)
+        return out + d.flush()
+    if mask & ~0x0B:                      # bzip2/lzma/sparse/adpcm bits are never set in maps
+        raise ValueError("unsupported compression mask 0x%02x" % mask)
+    return data
 
 
 # ---------------------------------------------------------------------------
