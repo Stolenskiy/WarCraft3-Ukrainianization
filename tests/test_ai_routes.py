@@ -118,6 +118,16 @@ def test_ref_candidates(ai):
     assert ai(f"/api/ai/refs?cid={CID}&gid={GID}&lid={LID}&approved=1")[1] == rows
 
 
+def test_persisted_queue_resumes_without_new_submit(ai, svc, api):  # noqa: F811
+    """Черга з попереднього запуску студії (.jobs) стартує сама — без нової постановки вручну."""
+    config.set_consent(True)
+    q = svc._aistudio.queue                                       # черга фікстури: потоку ще немає
+    job = q.submit(CID, GID, LID, {"engine": "fake-local", "text_override": "Зроблю!", "n": 1})
+    assert q._thread is None                                      # робітник не стартував (не було POST /generate)
+    svc._aistudio = None                                          # «перезапуск студії»
+    assert wait_job(api, job["id"])["state"] == "done"            # перший же маршрут відроджує чергу (fake двигун швидкий)
+
+
 # ---------------------------------------------------------------- текстовий пакет (prepare підмінено: без мережі)
 @pytest.fixture
 def game(tmp_path, monkeypatch):

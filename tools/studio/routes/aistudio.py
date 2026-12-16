@@ -1,5 +1,5 @@
 """ШІ-студія: маршрути /api/ai/* → фасад AiStudio (tools/aistudio/api.py). Деталі — docs/plans/ai-studio-ui.md.
-Adopt/discard лишаються в catalogs.py. Черга стартує ліниво (перша постановка), події — опитування `events?after=`."""
+Adopt/discard лишаються в catalogs.py. Черга стартує ліниво (перша постановка або збережена черга з .jobs), події — опитування `events?after=`."""
 from __future__ import annotations
 
 import functools
@@ -7,7 +7,7 @@ import functools
 from aistudio import config
 from aistudio.api import AiStudio
 from aistudio.engines import EngineError, get_engine
-from aistudio.jobs import JobError
+from aistudio.jobs import TERMINAL, JobError
 from aistudio.params import DEFAULT_ENGINE, ParamsError
 from aistudio.setup import SetupError
 
@@ -18,10 +18,14 @@ DOMAIN = (ParamsError, config.ConsentError, EngineError, JobError, SetupError)
 
 
 def studio(svc) -> AiStudio:
-    """Один AiStudio на Service (черга й фоновий потік); тести можуть підставити свій у `svc._aistudio`."""
+    """Один AiStudio на Service (черга й фоновий потік); тести можуть підставити свій у `svc._aistudio`.
+    Черга, збережена попереднім запуском студії (queued/running у .jobs), підхоплюється одразу — без цього
+    вона висить, доки користувач не поставить нове завдання вручну."""
     ai = getattr(svc, "_aistudio", None)
     if ai is None:
         ai = svc._aistudio = AiStudio(svc)
+        if any(r["state"] not in TERMINAL for r in ai.queue.jobs.values()):
+            ai.queue.start()
     return ai
 
 
