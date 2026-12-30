@@ -414,6 +414,61 @@
       "EditorSuffix": {
         "set": "(2,2 позиція кнопки)"
       }
+    },
+    "ANfb": {
+      "Hotkey": {
+        "set": "B"
+      },
+      "Researchhotkey": {
+        "set": "B"
+      },
+      "Tip": {
+        "replace": [
+          [
+            "(|cffffcc00F|r)",
+            "(|cffffcc00B|r)"
+          ]
+        ]
+      },
+      "Researchtip": {
+        "replace": [
+          [
+            "(|cffffcc00F|r)",
+            "(|cffffcc00B|r)"
+          ]
+        ]
+      }
+    },
+    "Ambb": {
+      "Hotkey": {
+        "set": "B"
+      },
+      "Tip": {
+        "replace": [
+          [
+            "(|cffffcc00N|r)",
+            "(|cffffcc00B|r)"
+          ]
+        ]
+      }
+    },
+    "ACfb": {
+      "Hotkey": {
+        "set": "B"
+      },
+      "Tip": {
+        "replace": [
+          [
+            "(|cffffcc00F|r)",
+            "(|cffffcc00B|r)"
+          ]
+        ]
+      }
+    },
+    "ANbf": {
+      "Researchtip": {
+        "set": "\"Вивчити вогняний подих — рівень %d (|cffffcc00F|r)\",\"Вивчити вогняний подих — рівень %d (|cffffcc00F|r)\""
+      }
     }
   },
   "Units/campaignunitstrings.txt": {
@@ -425,6 +480,90 @@
     "ocbw": {
       "EditorSuffix": {
         "set": "(хаос)"
+      }
+    },
+    "nw2w": {
+      "Hotkey": {
+        "remove": true
+      },
+      "Tip": {
+        "replace": [
+          [
+            " (|cffffcc00W|r)",
+            ""
+          ]
+        ]
+      }
+    }
+  },
+  "Units/humanupgradestrings.txt": {
+    "Rhfs": {
+      "Hotkey": {
+        "split_at": "Ubertip:",
+        "unique": true
+      },
+      "Tip": {
+        "replace": [
+          [
+            "розривні уламки",
+            "розривні |cffffcc00S|rуламки"
+          ]
+        ]
+      }
+    },
+    "Rhla": {
+      "Tip": {
+        "replace": [
+          [
+            "кріпленої шкіри|r (",
+            "кріпленої шкіри ("
+          ]
+        ]
+      }
+    }
+  },
+  "Units/humanabilitystrings.txt": {
+    "Ainf": {
+      "Hotkey": {
+        "set": "F"
+      },
+      "Unhotkey": {
+        "set": "F"
+      },
+      "Tip": {
+        "replace": [
+          [
+            "(|cffffcc00I|r)",
+            "(|cffffcc00F|r)"
+          ]
+        ]
+      }
+    }
+  },
+  "Units/itemstrings.txt": {
+    "tbar": {
+      "Hotkey": {
+        "set": "B"
+      },
+      "Tip": {
+        "replace": [
+          [
+            "(|cffffcc00R|r)",
+            "(|cffffcc00B|r)"
+          ]
+        ]
+      }
+    }
+  },
+  "Units/undeadabilitystrings.txt": {
+    "Aabr": {
+      "Ubertip": {
+        "replace": [
+          [
+            "здоровёя",
+            "здоров'я"
+          ]
+        ]
       }
     }
   }

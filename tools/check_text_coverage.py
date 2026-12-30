@@ -170,34 +170,41 @@ def parse_srt(path: Path) -> list[str]:
     return out
 
 
+def _read_wts_text(path: Path) -> str:
+    import wc3map
+    return wc3map.MapArchive(str(path)).read_file("war3map.wts").decode("utf-8-sig", "replace")
+
+
 def compare_map(name: str, en_p: Path, ua_p: Path) -> dict | None:
     """Рядки war3map.wts всередині карти: перекладено / лишилось EN. None = карту не вдалося прочитати.
 
-    Рядок вважається перекладеним, якщо його переклав upstream АБО якщо він є у власній таблиці
-    campaign_translations.STRINGS (власні переклади накладаються на upstream-карту під час збірки).
+    Використовує парсер і правила видимості з tools/contracts.py: блоки з `//`-коментарем між `STRING n` і `{`
+    теж читаються, а рядки зіставляються за відбитком EN-тексту (upstream перенумеровує STRING-id).
+    Рядок вважається перекладеним, якщо upstream переклав його АБО якщо його є у власній таблиці
+    campaign_translations.STRINGS (ключ — відбиток наявного тексту, як у patch_map).
     «Blizzard Entertainment» — торговельна марка, «(null)» — артефакт редактора: обидва поза підрахунком."""
+    import contracts
     try:
-        import wc3map
-        en = wc3map.parse_wts(wc3map.MapArchive(en_p).read_file("war3map.wts"))
-        ua = wc3map.parse_wts(wc3map.MapArchive(ua_p).read_file("war3map.wts"))
+        en = contracts.parse_wts(_read_wts_text(en_p))
+        ua = contracts.parse_wts(_read_wts_text(ua_p))
     except Exception as ex:
         return {"error": str(ex)}
-    misses, ok, skip, placeholder, own_used = [], 0, 0, 0, 0
     own = campaign_translations.STRINGS.get(name, {})
-    for k in sorted(en):
-        ev = en[k]
-        if ev.strip() in campaign_translations.KEEP_EN:
-            skip += 1
+    skip = sum(1 for text, _label in en.values() if text.strip() in campaign_translations.KEEP_EN)
+    placeholder = sum(1 for text, _label in en.values() if text.strip() in campaign_translations.PLACEHOLDERS)
+    en_by_key = {campaign_translations.text_key(text): (sid, text)
+                 for sid, (text, label) in en.items() if contracts._wts_visible(text, label)}
+    misses, ok, own_used = [], 0, 0
+    for sid, (text, label) in ua.items():
+        if not contracts._wts_visible(text, label):
             continue
-        if not translatable(ev) or ev.strip() in campaign_translations.PLACEHOLDERS:
-            placeholder += ev.strip() in campaign_translations.PLACEHOLDERS
-            continue
-        uv = ua.get(k, "")
-        if campaign_translations.text_key(ev) in own:
-            ok += 1
+        key = campaign_translations.text_key(text)
+        final = own.get(key, text)
+        if key in own:
             own_used += 1
-        elif not uv.strip() or _norm(uv) == _norm(ev):
-            misses.append((f"STRING {k}", "", "лишилось англійським", ev))
+        if contracts._is_english_left(final):
+            esid, etext = en_by_key.get(key, (sid, text))
+            misses.append((f"STRING {esid}", "", "лишилось англійським", etext))
         else:
             ok += 1
     return {"misses": misses, "ok": ok, "en": ok + len(misses), "skip": skip, "placeholder": placeholder,
@@ -205,15 +212,13 @@ def compare_map(name: str, en_p: Path, ua_p: Path) -> dict | None:
 
 
 def count_map_strings(name: str, en_p: Path) -> int | str:
-    """Кількість ігрових EN-рядків у карті (для рядка звіту «поза підрахунком»)."""
+    """Кількість ігрових EN-рядків у карті (для рядка звіту «поза підрахунком»), за правилами contracts."""
+    import contracts
     try:
-        import wc3map
-        s = wc3map.parse_wts(wc3map.MapArchive(en_p).read_file("war3map.wts"))
+        en = contracts.parse_wts(_read_wts_text(en_p))
     except Exception:
         return "—"
-    return sum(1 for v in s.values()
-               if v.strip() not in campaign_translations.PLACEHOLDERS
-               and v.strip() not in campaign_translations.KEEP_EN and translatable(v))
+    return sum(1 for text, label in en.values() if contracts._wts_visible(text, label))
 
 
 def compare_srt(en_p: Path, ua_p: Path) -> dict:

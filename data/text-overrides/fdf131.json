@@ -1,6 +1,6 @@
 {
   "ERROR_ID_CDKEY_INUSE": "Цей CD-ключ уже використовується.",
-  "ERROR_ID_CDKEY_LANGUAGE": "Для запуску цієї гри потрібна підтримка додаткових мов.",
+  "ERROR_ID_CDKEY_LANGUAGE": "Версія, з якою ви підключаєтесь, потребує певної мовної версії Windows. (%d)",
   "GAMEOVER_OK": "|CFFFFFFFFГ|Rаразд",
   "KEY_OK": "|CffffffffГ|Rаразд",
   "OK": "Гаразд",
@@ -9,5 +9,6 @@
   "NA": "н/д",
   "COLON_EMAIL": "Ел. пошта:",
   "COLON_VSYNC": "Верт. синхронізація:",
-  "ITEM_NAME_HOTKEY": "%s (|cfffed312Нумпад %u|r)"
+  "ITEM_NAME_HOTKEY": "%s (|cfffed312Нумпад %u|r)",
+  "UNRANKED": "Без рангу"
 }

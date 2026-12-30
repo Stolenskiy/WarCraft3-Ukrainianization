@@ -5,6 +5,10 @@
   append:  текст                дописати в кінець значення (наші пояснення, напр. «чому кнопка сіра»)
   set:     текст                повне значення (лише наш власний переклад: рядок, якого в upstream немає);
                                 ключ, якого в секції нема, дописується; нових секцій не створюємо
+  remove:  true                 видалити рядок ключа (EN не має такого ключа)
+  split_at: "Ключ:"            upstream загубив перехід рядка й склеїв два рядки в один: до маркера
+                                лишається значення ключа, решта стає окремим рядком як є
+  unique:  true                 лишити в секції перший рядок ключа (прибрати дубль після split_at)
 Формат: {"Units/<файл>.txt": {"<секція>": {"<ключ>": {op: …}}}}; файл/секція/ключ — без урахування регістру.
 """
 from __future__ import annotations
@@ -75,11 +79,25 @@ def apply(text: str, ops: dict, rel: str = "") -> tuple[str, int, list[str]]:
             sec = m.group(1).lower()
         elif sec in ops and "=" in ln and not ln.lstrip().startswith("//"):
             k, v = ln.split("=", 1)
-            op = ops[sec].get(k.strip().lower())
+            kl = k.strip().lower()
+            op = ops[sec].get(kl)
             if op is not None:
-                end = v[len(v.rstrip("\r\n")):]
-                ln = f"{k}={_edit(v.rstrip(chr(13) + chr(10)), op, f'{rel} [{sec}] {k.strip()}', notes)}{end}"
-                done.add((sec, k.strip().lower()))
+                if op.get("remove"):
+                    done.add((sec, kl))
+                    continue
+                if op.get("unique") and (sec, kl) in done:
+                    continue
+                val = v.rstrip(chr(13) + chr(10))
+                end = v[len(val):]
+                if "split_at" in op:
+                    idx = val.find(op["split_at"])
+                    if idx > 0:
+                        out.append(f"{k}={_edit(val[:idx], op, f'{rel} [{sec}] {k.strip()}', notes)}\n")
+                        out.append(f"{val[idx:]}{end}")
+                        done.add((sec, kl))
+                        continue
+                ln = f"{k}={_edit(val, op, f'{rel} [{sec}] {k.strip()}', notes)}{end}"
+                done.add((sec, kl))
         out.append(ln)
     flush(sec)
     for s, keys in ops.items():                       # нових секцій не створюємо: лише пропуск із приміткою
