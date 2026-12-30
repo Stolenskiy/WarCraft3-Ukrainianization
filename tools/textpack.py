@@ -6,6 +6,8 @@
     У manifest.json кешу: commit, sha256 архіву (для LIGHT — digest списку файлів), sha256 кожного файлу.
   * add_hotkey_markers: Classic 1.31 показує гарячі клавіші лише розміткою в Tip; Reforged-переклад її не має.
   * build_fdf131: FDF формату 1.31 = структура (id, порядок, CRLF/BOM) з власних файлів гри + значення upstream.
+  * build_ui131: UI/campaignstrings(_exp).txt і UI/machelpstrings.txt 1.31 = шаблон власних файлів гри +
+    наші переклади (tools/ui_strings.py, data/ui-translations/ui131.json); за потреби шляхи місій → наші карти classic/.
   * build: готове дерево встановлення для цілі (data/targets/*.json) у `data/local/cache/build/<ціль>/`.
     Далі наші правки (tools/text_overrides.py, data/text-overrides/units.json; власні переклади рядків
     кампанійних карт — tools/campaign_translations.py) і, якщо в теці гри є патч балансу
@@ -33,6 +35,7 @@ import campaign_translations  # noqa: E402
 import fdf_strings  # noqa: E402
 import repack_merge  # noqa: E402
 import text_overrides  # noqa: E402
+import ui_strings  # noqa: E402
 
 ROOT = Path(os.environ.get("WC3UA_ROOT") or Path(__file__).resolve().parent.parent)
 REPO = "warcraft-in-ua/WarCraft3-Reforged-Ukrainian"
@@ -392,6 +395,57 @@ def own_source(game: Path, kind: str, explicit: Path | None, work: Path) -> Path
     return d / sub if (d / sub).is_dir() else None
 
 
+UI_EN_SUB = "war3.w3mod/_locales/enus.w3mod/ui"
+
+
+def ui_source(game: Path | None, explicit: Path | None) -> Path | None:
+    """Шаблони EN UI/*.txt (campaignstrings, machelpstrings): явний шлях → кеш own-en (його ж читають контракти) → CASC гри."""
+    if explicit:
+        return Path(explicit)
+    d = cache_root() / "own-en" / UI_EN_SUB
+    if (d / "campaignstrings.txt").is_file() or (d / "machelpstrings.txt").is_file():
+        return d
+    if game is None:
+        return None
+    try:
+        casc_extract(game, "war3.w3mod\\_locales\\enus.w3mod\\ui\\", cache_root() / "own-en")
+    except TextPackError:
+        return None
+    return d if d.is_dir() and ((d / "campaignstrings.txt").is_file() or (d / "machelpstrings.txt").is_file()) else None
+
+
+UI_TXT = (("UI/campaignstrings.txt", "roc", "campaignstrings.txt"),
+          ("UI/campaignstrings_exp.txt", "tft", "campaignstrings_exp.txt"),
+          ("UI/machelpstrings.txt", None, "machelpstrings.txt"))
+
+
+def _build_ui131(res: BuildResult, target: dict, out: Path, game: Path | None, ui_template: Path | None) -> None:
+    """UI-таблиці 1.31 у дерево збірки: шаблон EN з гри + наші переклади; MissionN → карти classic/<sub>/ зі збірки."""
+    src = ui_source(game, ui_template)
+    if src is None:
+        res.skipped.append("UI 1.31: немає шаблонів (UI/*.txt власної гри). Вкажіть ui_template або виконайте `make setup-refs`; "
+                           "екран кампанії й довідка лишаться англійськими")
+        return
+    tables, rep, redirect = ui_strings.load(), {}, bool(target.get("campaign_map_redirect"))
+    for rel, sub, tname in UI_TXT:
+        tpl = next((p for p in Path(src).iterdir() if p.is_file() and p.name.lower() == tname), None)
+        if tpl is None:
+            res.skipped.append(f"{rel}: у шаблоні гри немає {tname} — пропущено")
+            continue
+        dst = out / rel
+        if sub is None:
+            rep[tname] = ui_strings.build_plain(tpl, tables.get(tname, {}), dst)
+        else:
+            maps = {}
+            for r in sorted(res.files):
+                p = r.split("/")
+                if len(p) == 3 and p[0] == "classic" and p[1] == sub and r.lower().endswith((".w3m", ".w3x")):
+                    maps[p[2].lower()] = "\\".join(p)
+            rep[tname] = ui_strings.build_campaign(tpl, tables.get(tname, {}), dst, maps=maps, redirect=redirect)
+        res.files[rel] = dst
+    res.stats["ui"] = rep
+
+
 # ------------------------------------------------------------------ збірка дерева встановлення
 @dataclass
 class BuildResult:
@@ -406,7 +460,7 @@ def _excluded(rel: str, target: dict) -> bool:
 
 
 def build(target: dict, up: dict, game: Path | None = None, fdf_template: Path | None = None,
-          fonts_from: Path | None = None, out: Path | None = None) -> BuildResult:
+          fonts_from: Path | None = None, out: Path | None = None, ui_template: Path | None = None) -> BuildResult:
     """up = get_upstream(...). Усе у відрізі `out` (типово data/local/cache/build/<ціль>/); у гру нічого не пишемо."""
     res = BuildResult(source={k: up[k] for k in ("commit", "variant", "archive_sha256")})
     src = Path(up["files_dir"])
@@ -496,6 +550,8 @@ def build(target: dict, up: dict, game: Path | None = None, fdf_template: Path |
                 if need not in got:
                     res.skipped.append(f"{need}: не збудовано — меню 1.31 не буде українським")
             res.stats["fdf"] = rep
+    if target.get("ui_strings") == "131":
+        _build_ui131(res, target, out, game, ui_template)
     fm = target.get("fonts")
     if fm == "own":
         fdir = None

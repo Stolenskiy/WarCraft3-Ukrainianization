@@ -39,7 +39,7 @@ CORE_TESTS_D = ["tests/test_voices.py", "tests/test_guard_no_audio.py", "tests/t
 # нове (кросплатформа) — теж швидке, входить у verify
 CORE_TESTS_C = ["tests/test_gameconf.py", "tests/test_windows.py", "tests/test_run.py",
                 "tests/test_textpack.py", "tests/test_text_overrides.py", "tests/test_repack_merge.py", "tests/test_install_pack.py",
-                "tests/test_aistudio.py", "tests/test_contracts_synthetic.py"]
+                "tests/test_aistudio.py", "tests/test_contracts_synthetic.py", "tests/test_ui_strings.py"]
 CONTRACTS_TESTS = ["tests/test_contracts_data.py"]
 CONTRACTS_STRICT_ENV = "WC3UA_CONTRACTS_STRICT"
 
