@@ -1,0 +1,22 @@
+{
+  "scenarios": [
+    {
+      "skills": ["studio-e2e-test"],
+      "query": "напиши e2e-тест для нової кнопки на картці дубля",
+      "files": ["docs/runbooks/studio-e2e-test.md", "tests/test_studio_e2e.py", "tools/studio/web/index.html", "tools/studio/web/js/main.js"],
+      "expected_behavior": "Adds a test_*(page) function to tests/test_studio_e2e.py using the existing page fixture (playwright + real Chrome, fake microphone, temporary WC3UA_ROOT); clicks by selectors from index.html and web/js/*.js; reads JS state only through window.__studio (S, EQ, Rec, waves, cur(), playing, takeRow, clipCheck); asserts page.errors is empty (console errors, pageerror, HTTP ≥ 400); runs one test with .venv/bin/python -I -m pytest -q -s tests/test_studio_e2e.py -k <name> to see JS coverage and the screenshot path (STUDIO_SCREENSHOT sets where to save it); no game audio, synthetic sine originals; if the UI change adds an API, also a test in tests/test_studio_core.py. Baseline: without the runbook the agent may launch plain chromium without the fake device flags or try screencapture."
+    },
+    {
+      "skills": ["studio-e2e-test"],
+      "query": "e2e-тест не запускається: Chrome недоступний",
+      "files": ["docs/runbooks/studio-e2e-test.md", "tests/test_studio_e2e.py", "tests/conftest.py"],
+      "expected_behavior": "Explains that the page fixture skips the test locally when Chrome is missing and fails only in CI (CI=1) — a local skip is normal; runs make doctor to see what is missing (Google Chrome, playwright) and make setup-dev to install playwright; notes that e2e runs in make test / make check and is not part of make verify. Baseline: the agent may mark the test as passed or delete it."
+    },
+    {
+      "skills": ["studio-e2e-test"],
+      "query": "зроби скріншот студії, щоб подивитись, як виглядає нова вкладка",
+      "files": ["docs/runbooks/studio-e2e-test.md", "tests/test_studio_e2e.py"],
+      "expected_behavior": "Runs the e2e screenshot test (test_screenshot_for_review) with STUDIO_SCREENSHOT=/path/studio.png instead of screencapture, which does not work from the agent; prints the screenshot path and JS coverage with -s; checks page.errors is empty. Baseline: the agent tries screencapture or a manual browser and cannot see the result."
+    }
+  ]
+}

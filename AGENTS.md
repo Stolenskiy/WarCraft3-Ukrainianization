@@ -19,20 +19,22 @@ in English when created or edited; player-facing docs (README, install guides, v
 |---|---|
 | Studio architecture, data, extension points, pitfalls | `tools/studio/README.md` |
 | New processing step (ffmpeg chain) | `docs/runbooks/add-processing-step.md` → `tools/studio/svc/export.py` |
-| New UI button / panel / feature | `tools/studio/web/js/<feature>.js` (entry `main.js`), `web/css/<feature>.css`; README «Модулі» (line-count map). Header/split menu `header.js`, EQ editor `eq-editor.js`, voice card `voice-card.js`, game folder field `gameroot.js` |
+| New UI button / panel / feature | `tools/studio/web/js/<feature>.js` (entry `main.js`), `web/css/<feature>.css`; README «Modules». Header/split menu `header.js`, EQ editor `eq-editor.js`, voice card `voice-card.js`, game folder field `gameroot.js` |
 | New API route / Service action | `tools/studio/routes/<feature>.py` (`@route`) → `svc/<theme>.py` |
 | New line source / catalog (campaign, races) | `docs/runbooks/add-catalog.md` |
 | Studio UI test (Chrome, fake mic) | `docs/runbooks/studio-e2e-test.md` |
 | Publish / review a community voice pack | `docs/runbooks/release-voice-pack.md`, `docs/CONTRIBUTING.md` |
 | ANY write into the game folder | `.claude/skills/game-change/SKILL.md` |
-| AI voice studio backend / add an AI engine | `docs/plans/ai-studio-ui.md`, `docs/runbooks/add-ai-engine.md`, `tools/aistudio/` |
+| AI voice studio backend (queue, engines, cleanup) / add an AI engine | `tools/aistudio/README.md`, `docs/runbooks/add-ai-engine.md` |
 | Terms UA ↔ code (дубль=take, репліка=line…) | `docs/GLOSSARY.md` |
 | Expensive-to-rediscover facts (CASC, symlinks, Whisper, macOS) | `docs/gotchas.md` |
 | Character, texts, voice bible | `docs/voice-bible/README.md` |
 | Why things are the way they are | `docs/decisions/` (ADRs) |
 | Feature backlog: in progress / planned / ideas | `docs/ROADMAP.md` |
-| Menus / maps / local install | `docs/ukrainian-ui-131.md`, `docs/ukrainian-maps.md`, `docs/install-local.md` |
-| Text pack (upstream cache, hotkeys, FDF 1.31), targets, `run.py install` | `docs/decisions/0006-text-pack-sourcing.md`, `tools/textpack.py`, `tools/install_pack.py`, `data/targets/`, `docs/install/` |
+| Every doc with its status (current, plan done/active, historical report) | `docs/README.md` |
+| Local install, install guides; history of the 1.31 menus pack and melee maps | `docs/install-local.md`, `docs/install/`; history — `docs/README.md` |
+| Any script in `tools/*.py` (text pack pipeline, campaign/map translations, coverage, installers, originals, checks) and its test | `tools/README.md` |
+| Text pack (upstream cache, hotkeys, FDF 1.31), targets, `run.py install` | `tools/README.md` (data flow), `docs/decisions/0006-text-pack-sourcing.md`, `data/targets/`, `docs/install/` |
 | Contracts: agreement → test map, how to extend, known gaps | `docs/contracts.md`, `tools/contracts.py`, `tests/test_contracts_*.py` |
 | Why/how the studio was split into modules | `docs/plans/modularize-studio.md` (done) |
 | Game path (`tools/gameconf.py`), cross-platform CLI (`tools/run.py`), Docker, UI hook | `docs/plans/game-path-ui.md` (UI done: `routes/gameroot.py`, `web/js/gameroot.js`), `docs/install-local.md` |
@@ -61,7 +63,8 @@ in English when created or edited; player-facing docs (README, install guides, v
   outside `tools/run.py`/`opener.py`; open text files with `encoding="utf-8"`; every `make` target has a `python tools/run.py` equivalent.
 - New behaviour → test next to it (`tests/`). `fail_under` in `pyproject.toml` only goes up (CI ratchet; current value in `pyproject.toml`).
 - Deferred or promised-for-later feature → add it to `docs/ROADMAP.md`; started → «У роботі»; merged → «Нещодавно зроблено».
-- End of a session that changes state: update `docs/STATUS.md` (≤ 40 lines; decisions section is not revisited without the owner).
+- End of a session that changes state: on main update `docs/STATUS.md` (≤ 40 lines; decisions section is not revisited without the owner);
+  on a feature branch update its `docs/status/<branch>.md` note instead, folded into `STATUS.md` by the merge (see «Parallel work»).
 - Doc drift is tested (`tests/test_docs_sync.py`): new API route → server docstring + `tools/studio/README.md`; new make target → keep it real.
 - Cheap and fast: read by the map, review inline, use sub-agents only for fully specified weaker tasks.
 

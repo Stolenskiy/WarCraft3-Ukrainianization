@@ -107,3 +107,28 @@ def test_every_web_module_is_loaded():
             seen.add(m)
             todo += re.findall(r'(?:from|import) "\./([\w-]+)\.js"', (js / f"{m}.js").read_text(encoding="utf-8"))
     assert {p.stem for p in js.glob("*.js")} <= seen
+
+
+def studio_module_map() -> set[str]:
+    """Paths (relative to tools/studio) named in the first column of the README «Modules» table; a bare `x.css` → `web/css/x.css`."""
+    readme = (REPO / "tools/studio/README.md").read_text(encoding="utf-8")
+    section = readme.split("\n## Modules", 1)[1].split("\n## ", 1)[0]
+    listed: set[str] = set()
+    for row in re.findall(r"^\|([^|\n]+)\|", section, re.M):
+        for name in re.findall(r"`([^`]+)`", row):
+            listed.add(name if "/" in name or not name.endswith(".css") else f"web/css/{name}")
+    return listed
+
+
+def test_every_studio_file_is_in_module_map():
+    """Every studio source file (Python, UI JS/CSS, web/index.html) has a row in the README module map, and every row exists."""
+    studio = REPO / "tools/studio"
+    files = sorted([*studio.rglob("*.py"), *(studio / "web").rglob("*.js"), *(studio / "web").rglob("*.css"),
+                    studio / "web/index.html"])
+    required = {f.relative_to(studio).as_posix() for f in files}
+    listed = studio_module_map()
+    missing, stale = sorted(required - listed), sorted(p for p in listed if not (studio / p).is_file())
+    assert not missing, (
+        f"studio files missing from the module map (tools/studio/README.md «Modules»): {missing} — "
+        "add a row (`path relative to tools/studio` | purpose) to the module map table")
+    assert not stale, f"module map rows for files that no longer exist: {stale} — remove or rename them in tools/studio/README.md"

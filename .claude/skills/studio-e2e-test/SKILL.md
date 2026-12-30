@@ -5,6 +5,6 @@ description: Use when writing or debugging a browser (UI) test for the recording
 
 # studio-e2e-test
 
-Процедура: **`docs/runbooks/studio-e2e-test.md`**; файл — `tests/test_studio_e2e.py`.
+Procedure: **`docs/runbooks/studio-e2e-test.md`**; file — `tests/test_studio_e2e.py`.
 
-Коротко: `.venv/bin/python -I -m pytest -q -s tests/test_studio_e2e.py -k <імʼя>`; `make doctor` перевіряє Chrome; без Chrome локально — skip, у CI — помилка.
+In short: `.venv/bin/python -I -m pytest -q -s tests/test_studio_e2e.py -k <name>`; `make doctor` checks Chrome; without Chrome local runs skip, CI fails.

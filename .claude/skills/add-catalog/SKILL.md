@@ -5,6 +5,6 @@ description: Use when adding a new source of voice lines to the studio — a new
 
 # add-catalog
 
-Процедура: **`docs/runbooks/add-catalog.md`**; архітектура — `tools/studio/README.md` («Розширення»); терміни — `docs/GLOSSARY.md`.
+Procedure: **`docs/runbooks/add-catalog.md`**; architecture — `tools/studio/README.md` («Розширення»); terms — `docs/GLOSSARY.md`.
 
-Коротко: нова раса — лише дані й рядок у `UNIT_RACES`; нове джерело — клас за зразком `UnitCatalog` + `all_catalogs()` + тест. Після — `make verify`.
+In short: a new race is data only plus one line in `UNIT_RACES`; a new source is a class like `UnitCatalog` + `all_catalogs()` + a test. Then `make verify`.

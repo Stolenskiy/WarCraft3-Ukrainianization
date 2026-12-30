@@ -1,5 +1,7 @@
 # Хук для вікна «Встановити в гру»: чекбокс «Текст»
 
+Статус: виконано (гілка feat/ai-studio-ui: `tools/studio/routes/textinstall.py`, `web/js/install-text.js`).
+
 Для агента, що переробляє `tools/studio/**` (не чіпайте інсталятор: UI лише викликає Python-функції).
 
 ## Бекенд (готовий, `tools/install_pack.py`, `tools/textpack.py`)

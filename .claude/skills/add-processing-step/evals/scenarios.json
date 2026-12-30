@@ -1,0 +1,22 @@
+{
+  "scenarios": [
+    {
+      "skills": ["add-processing-step"],
+      "query": "додай крок де-есінгу (de-esser) в обробку звуку для гри",
+      "files": ["docs/runbooks/add-processing-step.md", "tools/studio/svc/export.py", "tools/studio/proc.py", "tools/studio/README.md", "tests/test_studio_proc.py"],
+      "expected_behavior": "Adds the ffmpeg filter once in the single chain ExportMixin._export_filters of tools/studio/svc/export.py in the documented order with loudness (limiter) always last, helpers in tools/studio/proc.py; if it is switchable, a key in DEFAULT_SETTINGS (proc.py), Service.set_settings and a toggle in the «Обробка» tab (tools/studio/web/js/settings.js, markup in tools/studio/web/index.html); tests in tests/test_studio_proc.py for step order, «Як у грі» byte-for-byte equal to the game file, and the API; a row in the step table under «Processing for the game (single chain)» in tools/studio/README.md and the proc.py docstring; then make verify. Baseline: without the runbook the agent may patch only the approval path or the preview path and skip the parity test."
+    },
+    {
+      "skills": ["add-processing-step"],
+      "query": "додай параметр дубля для підсилення (gain), як tempo — зі слайдером у картці дубля",
+      "files": ["docs/runbooks/add-processing-step.md", "tools/studio/routes/process.py", "tools/studio/server.py", "tools/studio/svc/export.py", "tools/studio/README.md"],
+      "expected_behavior": "Follows the runbook for a per-take parameter: a field in the take state, a Service method under self.lock that writes a journal entry and returns line_json, a @route in tools/studio/routes/process.py, the filter in the single chain _export_filters, and the route documented in the server.py docstring and tools/studio/README.md (tests/test_docs_sync.py enforces route docs); tests in tests/test_studio_proc.py; make verify. Baseline: the agent adds a route but skips the journal/line_json or the docstring/README, so test_docs_sync fails."
+    },
+    {
+      "skills": ["add-processing-step"],
+      "query": "перемикач «Прибрати шум» впливає на файл для гри, а «Як у грі» звучить інакше (ніби старий кеш)",
+      "files": ["docs/runbooks/add-processing-step.md", "tools/studio/svc/export.py", "tools/studio/proc.py", "tests/test_studio_proc.py"],
+      "expected_behavior": "Verifies both paths go through the one chain _export_filters (preview and the game copy), that the «Як у грі» preview cache key built in Service.preview (tools/studio/svc/export.py) hashes the chain from _base_filters, so a new filter enters it automatically, and checks the toggle is a key in DEFAULT_SETTINGS (proc.py) applied via Service.set_settings; adds or confirms the tests in tests/test_studio_proc.py that «Як у грі» is byte-for-byte the game file and the step order; runs make verify. Baseline: without the runbook the agent tunes the preview separately from the export chain."
+    }
+  ]
+}

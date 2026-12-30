@@ -5,8 +5,8 @@ description: Use when you are about to commit, open a PR or claim a change works
 
 # verify
 
-Процедура: **`docs/runbooks/verify.md`** (єдине джерело; не дублюємо).
+Procedure: **`docs/runbooks/verify.md`** (single source; not duplicated here).
 
-1. `make verify` перед кожним комітом; `make check` перед пушем або для змін студії (те саме, що CI).
-2. Бракує інструментів → `make doctor`, потім `make setup-dev`.
-3. Падіння — за таблицею розбору в runbook. `fail_under` лише вгору.
+1. `make verify` before every commit; `make check` before a push or for studio changes (same as CI).
+2. Missing tools → `make doctor`, then `make setup-dev`.
+3. Failures — by the triage table in the runbook. `fail_under` only goes up.

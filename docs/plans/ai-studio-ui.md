@@ -1,8 +1,11 @@
 # План UI: ШІ-студія (проводка бекенду `tools/aistudio/`)
 
+Статус: виконано (гілки feat/ai-studio-backend, feat/ai-studio-ui: `tools/studio/routes/aistudio.py`, `web/js/ai-*.js`); відкриті пункти — `docs/ROADMAP.md`.
+
 Бекенд готовий і протестований (гілка feat/ai-studio-backend). UI-фаза лише з'єднує маршрути й екрани з `AiStudio`
-(`tools/aistudio/api.py`, чистий Python, усе — dict/list для JSON). Не змішувати з `svc/*`: створити `svc/ai_svc.py`, що тримає
-`AiStudio(svc)` і запускає `queue.start()` при старті студії (`queue.stop()` на виході).
+(`tools/aistudio/api.py`, чистий Python, усе — dict/list для JSON). Як зроблено насправді: `AiStudio(svc)` тримає
+`tools/studio/routes/aistudio.py::studio()` (ліниво; збережену чергу підхоплює одразу), а `svc/ai_svc.py` — міксин
+«Взяти в дублі» / автовибір / приховування. Маршрути `/api/ai/draft*` — `tools/aistudio/draft.py`; актуальна карта — `tools/aistudio/README.md`.
 
 ## Маршрути (усі POST — JSON, помилки → 400 `{"error": "..."}`; винятки: `ParamsError, RefError, ConsentError, EngineError, JobError, StudioError`)
 | Маршрут | Виклик | Відповідь |

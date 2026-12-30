@@ -14,8 +14,9 @@ _Оновлено: 2026-12-31_
 - feat/text-pack: єдиний `install --target classic-1.31|reforged|legacy --parts text,voice` (текст з найновішого upstream у gitignored кеш, клавіші, FDF 1.31; ADR 0006, `docs/install/`). Reforged/legacy НЕ перевірені.
 - ADR 0005: оригінали — лише `data/local/`; `make refs` (EN з CASC, RU з пакета репаку). Voice bible 4 рас (`docs/voice-bible/`).
 - Студія запису v3 (`tools/studio/`): усі раси, дублі/кошик/undo, вибір для гри, оригінал RU/EN, EQ.
-- Агентна готовність (`AGENTS.md`, скіли, runbooks, ADR); CI = `make check`: ruff, guard, check-voices, тести з Chrome, покриття ≥ 95% (храповик).
 - Голоси спільноти: `voices/<нік>/` (FLAC, CC BY 4.0), `make publish-voice|check-voices`.
+- Агентна готовність: `AGENTS.md`, скіли (з evals) і `docs/runbooks/` англійською, ADR; карти модулів `tools/README.md`,
+  `tools/aistudio/README.md`, `tools/studio/README.md`, індекс `docs/README.md` (тести); CI = `make check` (покриття ≥ 95%).
 ## Зараз
 - Кросплатформа (feat/windows-docker): `tools/gameconf.py` (шлях гри: env > `data/local/settings.json` > автопошук), `tools/run.py` (CLI без make), Windows-джоб у CI,
   `docker compose up` (Dockerfile перевірено на macOS; Windows НЕ перевірено на реальній машині). Поле «Тека гри» в UI зроблено (вкладка «Обробка» + вікно встановлення, feat/modular-redesign).
@@ -29,8 +30,7 @@ _Оновлено: 2026-12-31_
 Беклог з пріоритетами — `docs/ROADMAP.md` (далі: UI ШІ-генерації та вибір моделей, зокрема ElevenLabs; чекбокс «Текст» у вікні встановлення).
 
 ## Відомі обмеження
-- Python 3.11 (PyCASC тягне requests 2.21). Формат дублів зашитий (`paths.py`: WAV 22050 mono) —
-  для місій/обробки, можливо, знадобиться формат на рівні каталогу й мастер 48 кГц.
+- Python 3.11 (PyCASC тягне requests 2.21). Формат дублів зашитий (`paths.py`: WAV 22050 mono) — для місій, можливо, знадобиться формат на рівні каталогу й мастер 48 кГц.
 - Історія git до 2026-11-21 переписана (прибрано корпоративну пошту) — старі клони несумісні.
 
 ## Рішення (не переглядати без користувача; деталі — docs/decisions/)

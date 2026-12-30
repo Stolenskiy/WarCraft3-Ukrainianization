@@ -5,6 +5,6 @@ description: Use when adding or changing an audio processing step applied to tak
 
 # add-processing-step
 
-Процедура: **`docs/runbooks/add-processing-step.md`**; таблиця ланцюжка — `tools/studio/README.md`.
+Procedure: **`docs/runbooks/add-processing-step.md`**; chain table — `tools/studio/README.md`.
 
-Коротко: один ланцюжок `_export_filters` у `tools/studio/svc/export.py` (гучність — останньою), маршрут — `tools/studio/routes/process.py`, тест у `tests/test_studio_proc.py`, рядок у таблиці README, API — у docstring `server.py`. Після — `make verify`.
+In short: one chain, `_export_filters` in `tools/studio/svc/export.py` (loudness last); route — `tools/studio/routes/process.py`; test in `tests/test_studio_proc.py`; a row in the README table; API in the `server.py` docstring. Then `make verify`.

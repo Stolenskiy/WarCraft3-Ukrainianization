@@ -5,6 +5,6 @@ description: Use when publishing your own voice pack to voices/<nick>/ or review
 
 # release-voice-pack
 
-Процедура: **`docs/runbooks/release-voice-pack.md`**; ліцензія — `voices/LICENSE.md`; для людей — `docs/CONTRIBUTING.md`.
+Procedure: **`docs/runbooks/release-voice-pack.md`**; licence — `voices/LICENSE.md`; for people — `docs/CONTRIBUTING.md`.
 
-Коротко: `make publish-voice AUTHOR=<нік> CONSENT=1` (лише власний голос) → `make verify` → PR зі змінами лише в `voices/<нік>/`.
+In short: `make publish-voice AUTHOR=<nick> CONSENT=1` (own voice only) → `make verify` → a PR with changes only in `voices/<nick>/`.

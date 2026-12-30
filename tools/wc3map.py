@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal MPQ v1 reader/writer for Warcraft III melee maps.
+"""Minimal MPQ v1 reader/writer for Warcraft III maps (campaign and melee).
 
 Reads:  extract files by name from a .w3m/.w3x map (handles compressed,
 encrypted (listfile), pkware/zlib decompression).
