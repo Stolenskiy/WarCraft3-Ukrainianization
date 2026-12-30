@@ -49,4 +49,24 @@ def test_load_and_repo_file(tmp_path):
     for _f, secs in repo.items():                    # лише наші операції; set — короткі власні рядки, не тексти upstream
         for keys in secs.values():
             for op in keys.values():
-                assert set(op) <= {"replace", "append", "set"} and len(op.get("set", "")) < 120
+                assert set(op) <= {"replace", "append", "set", "remove", "split_at", "unique"}
+                assert len(op.get("set", "")) < 120
+
+
+def test_remove_splits_merged_line_and_drops_duplicate():
+    src = ("[Rhfs]\nTip=Дослідити уламки\nUbertip=\"Текст.\"\n"
+           "Hotkey=SUbertip:custom,V1=Довгий, текст.\nHotkey=S\n\n[nw2w]\nTip=Тренувати (|cffffcc00W|r)\nHotkey=W\n")
+    o = T.for_file({"units/x.txt": {"Rhfs": {
+        "Hotkey": {"split_at": "Ubertip:", "unique": True},
+        "Tip": {"replace": [["уламки", "|cffffcc00S|rуламки"]]},
+    }, "nw2w": {
+        "Hotkey": {"remove": True},
+        "Tip": {"replace": [[" (|cffffcc00W|r)", ""]]},
+    }}}, "Units/X.txt")
+    out, n, notes = T.apply(src, o, "Units/X.txt")
+    assert notes == []
+    assert "Hotkey=S\nUbertip:custom,V1=Довгий, текст.\n" in out   # склеєний рядок розрізано, текст як є
+    assert out.count("Hotkey=S") == 1                                 # дубль прибрано
+    assert "Tip=Дослідити |cffffcc00S|rуламки" in out
+    assert "Hotkey=W" not in out and "Tip=Тренувати\n" in out        # EN не має Hotkey — рядок прибрано, маркер знято
+    assert n == 4

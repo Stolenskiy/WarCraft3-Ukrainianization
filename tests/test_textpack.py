@@ -277,6 +277,15 @@ def test_build_classic_applies_hotkeys_fdf_fonts(net, tmp_path):
     assert "|CffffffffГ|Rаразд" in res.files["UI/framedef/globalstrings.fdf"].read_text(encoding="utf-8")
 
 
+def test_fdf131_overrides_fix_unranked_and_cdkey_placeholder():
+    """UNRANKED має бути українським без сміття Reforged-дубля; ERROR_ID_CDKEY_LANGUAGE — зберегти %d."""
+    import contracts
+    ov = tp.load_overrides()
+    assert contracts.CYR.search(ov["UNRANKED"]) and contracts.quality_rules(ov["UNRANKED"]) == []
+    assert contracts.FMT_RE.findall(ov["ERROR_ID_CDKEY_LANGUAGE"]) == ["%d"]
+    assert contracts.quality_rules(ov["ERROR_ID_CDKEY_LANGUAGE"], "(%d)") == []
+
+
 def test_build_classic_without_template_skips_not_breaks(net, tmp_path):
     up = tp.get_upstream(tgt(), False, log=lambda *_: None)
     res = tp.build(tgt(), up, out=tmp_path / "out")
