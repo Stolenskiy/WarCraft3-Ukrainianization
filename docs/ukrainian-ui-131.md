@@ -82,7 +82,7 @@ as `fonts/nim_____.ttf` / `fonts/nimrodmt.ttf`). No font merging was needed.
 Checker: `tools/check_glyphs.py` (fonttools; parses cmap directly because the
 game fonts carry subtables fontTools refuses to decompile).
 
-## Why no other files were installed
+## Why no other files were installed in 2026-11-21
 
 The Russian package also carries `ui/*.txt`. Analysis:
 
@@ -91,12 +91,46 @@ The Russian package also carries `ui/*.txt`. Analysis:
   **already installed** in game root `UI/`.
 - `miscui.txt`, `war3skins.txt` — configuration/skin files (paths, font
   sizes, textures), essentially no user-visible text.
-- `campaignstrings(_exp).txt` — classic-era literal mission lists; 1.31.1
-  instead reads `UI/campaigninfoclassic.txt` (already installed), whose
-  `CAMP_*` ids resolve inside the client, not from local files.
-- `worldedit*.txt`, `termsofservice-ruru.txt`, `mac*.txt`,
-  `customkeyinfo.txt` etc. — World Editor / Battle.net TOS / macOS helpers,
-  out of scope for the in-game interface.
+- `campaignstrings(_exp).txt` — see the section below: 1.31.1 **does** read
+  these literal lists for the campaign screen and mission paths (owner test
+  2026-12-31, RoC prologue showed the English screen although the Ukrainian
+  map was installed). The loose `UI/campaigninfoclassic.txt` is not used for
+  the mission list; the earlier note claiming otherwise was wrong.
+- `worldedit*.txt`, `termsofservice-ruru.txt`, `macworldeditstrings.txt`,
+  `customkeyinfo.txt` etc. — World Editor / Battle.net TOS — out of scope.
+
+## 1.31 UI text tables: campaign screen and macOS help (2026-12-31)
+
+Built by `tools/textpack.py` (`"ui_strings": "131"` in
+`data/targets/classic-1.31.json`) from the game's own EN templates (CASC
+`war3.w3mod/_locales/enus.w3mod/ui/`, cached in `data/local/cache/own-en/`,
+like the FDF 1.31 template) plus our own translations in
+`data/ui-translations/ui131.json` (keyed by section + key + field position,
+or `L<n>` for plain lines; no EN text in git). Only our fields change; the
+rest of each line, comments, CRLF and BOM stay byte-identical to the template.
+
+| Installed (loose `UI/`) | What it is | RoC / TFT |
+| --- | --- | --- |
+| `UI/campaignstrings.txt` | campaign screen: headers, campaign names, chapter/interlude/cinematic titles, mission paths | RoC |
+| `UI/campaignstrings_exp.txt` | same for The Frozen Throne campaigns | TFT |
+| `UI/machelpstrings.txt` | macOS in-game help (menu/game commands) | both |
+
+Map paths (U3b): the third field of every `MissionN` is rewritten from
+`Campaign\…w3m|x` to `classic\roc\<file>.w3m` / `classic\tft\<file>.w3x`
+(the file name keeps the case of the built pack), but only when that map is
+in the built pack (full install). All 42 RoC and 37 TFT missions are
+redirected; TFT Undead `Mission13` points at
+`Doodads\Cinematic\ArthasIllidanFight\ArthasIllidanFight.mdl`, not a map, so
+it stays. Switch: set `"campaign_map_redirect": false` in the target config
+to keep the original `Campaign\…` paths (if 1.31.1 refuses the upstream
+maps saved by Reforged — ❓ not tested in game yet). No file is added to
+`Campaign/`; `Maps/` is untouched (ADR 0008 — only client-side `UI/*.txt`).
+
+Kept in the contracts baseline on purpose: `Background` and `AmbientSound`
+values are ids of `war3skins.txt` / `AmbienceSounds.slk`, and in
+`machelpstrings.txt` the key-cap labels `Command - Q`, `Option - Q/O/S/L/H/T`,
+`Ctrl - C / Option - C`, `Help`, `Del` stay as printed on the keyboard
+(other key labels are untouched and not counted).
 
 ## Install / verify / revert
 
