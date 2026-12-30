@@ -142,7 +142,7 @@ takes (new `takeN`, `source: "ai"`, `engine`, `ai_file`); `POST /api/ai/discard`
 `rank`, `best`; «Взяти в дублі» with «Автотривалість» sets the new take's `tempo`; auto-pick works only without a live
 take or «Залишити оригінал». **AI draft of a unit / race** (`tools/aistudio/draft.py`, UI `web/js/ai-draft.js` +
 `web/css/ai-draft.css`): one job per line (n = 1) with neither own take nor AI variant; references — chosen own takes
-of the unit, else of the race; `approve` adopts and chooses only if nothing is chosen; progress «живі / ШІ / оригінал»
+of the unit, else of the race; `approve` adopts and chooses only if nothing is chosen, no original is kept and there is no own recording; progress «живі / ШІ / оригінал»
 (`studio.ai.voice_kind`, `mix` in `/api/catalogs`). Tests: `tests/test_ai_draft.py`, e2e.
 
 ## AI cleanup (enhance)
@@ -263,7 +263,7 @@ bar; deleting an own profile is a toast with «Скасувати»/⌘Z. Below 
 take is chosen and via «Оновити файли гри (N)» (`/api/eq/reexport`).
 
 - Stale files: on export the take remembers `game_hash` (fingerprint of steps 1–7 plus the `loudness` toggle; the volume gain itself is not hashed); `line.stale` and
-  `/api/eq.stale` flag files made with other EQ/processing. Records without a fingerprint are never stale.
+  the `stale` count of `GET /api/eq` flag files made with other EQ/processing. Records without a fingerprint are never stale.
 - Code: `eq.py` (validation, `to_ffmpeg`), export hook `Service._export_filters` (EQ after tempo/character voice, before character effects; loudness always last). Presets (read-only, in git): `eq_presets.json`; limits (`test_eq.py`): bands ≤ ±5 dB, boosted "air" highshelf not above 7 kHz, everything ≤ 11 kHz.
 - User data (gitignored): `data/studio/eq.json` — `{profiles: {id: profile}, assign: {cid: {gid: profile_id}}}`.
 - Default group profile — `<race>-<gid>` (e.g. `orc-peon`), else `orc-base` for orcs and `neutral` otherwise.

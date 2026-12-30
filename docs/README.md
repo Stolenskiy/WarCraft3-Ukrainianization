@@ -3,14 +3,14 @@
 Agents start at `AGENTS.md`; then `docs/STATUS.md` (state now) and `docs/ROADMAP.md` (backlog).
 This index covers every `.md` under `docs/`; `tests/test_docs_index.py` fails if one is missing here or a path here does not exist.
 Status: **reference** (current), **runbook**, **ADR**, **plan — active / done**, **historical** (dated report; facts may be stale),
-**player-facing (uk)** (Ukrainian).
+**player-facing (uk)** (Ukrainian). A `(uk)` / `uk` mark on any other row means the file itself is in Ukrainian.
 
 ## Reference (current)
 
 | Doc | Status | What it is |
 |---|---|---|
-| [STATUS.md](STATUS.md) | reference | Project state now (≤ 40 lines); its decisions section is the owner's |
-| [ROADMAP.md](ROADMAP.md) | reference | Backlog: in progress, planned (P1–P3), ideas, recently done |
+| [STATUS.md](STATUS.md) | reference (uk) | Project state now (≤ 40 lines); its decisions section is the owner's |
+| [ROADMAP.md](ROADMAP.md) | reference (uk) | Backlog: in progress, planned (P1–P3), ideas, recently done |
 | [contracts.md](contracts.md) | reference | ADR → agreement → test map, tiers S/D/M, how to extend, known gaps |
 | [gotchas.md](gotchas.md) | reference | Expensive-to-rediscover facts (CASC, symlinks, Whisper, macOS, Docker, text) |
 | [GLOSSARY.md](GLOSSARY.md) | reference (uk) | Ukrainian terms ↔ code names (дубль = take, репліка = line …) |
@@ -51,10 +51,10 @@ Status: **reference** (current), **runbook**, **ADR**, **plan — active / done*
 | Doc | Status | What it is |
 |---|---|---|
 | [plans/full-translation.md](plans/full-translation.md) | plan — active (`feat/full-translation`) | Full RoC + TFT translation, units U0–U9 |
-| [plans/ai-studio-ui.md](plans/ai-studio-ui.md) | plan — done (UI done; follow-ups in ROADMAP) | AI generation UI, `/api/ai/*` routes, adopt/auto-pick |
-| [plans/game-path-ui.md](plans/game-path-ui.md) | plan — done (`routes/gameroot.py`, `web/js/gameroot.js`) | Game folder field in the studio |
-| [plans/modularize-studio.md](plans/modularize-studio.md) | plan — done (history; module map is `tools/studio/README.md`) | Splitting the studio into modules |
-| [plans/text-install-ui.md](plans/text-install-ui.md) | plan — done (`routes/textinstall.py`, `web/js/install-text.js`) | Text checkbox in the Install into game dialog |
+| [plans/ai-studio-ui.md](plans/ai-studio-ui.md) | plan — done, uk (UI done; follow-ups in ROADMAP) | AI generation UI, `/api/ai/*` routes, adopt/auto-pick |
+| [plans/game-path-ui.md](plans/game-path-ui.md) | plan — done, uk (`routes/gameroot.py`, `web/js/gameroot.js`) | Game folder field in the studio |
+| [plans/modularize-studio.md](plans/modularize-studio.md) | plan — done, uk (history; module map is `tools/studio/README.md`) | Splitting the studio into modules |
+| [plans/text-install-ui.md](plans/text-install-ui.md) | plan — done, uk (`routes/textinstall.py`, `web/js/install-text.js`) | Text checkbox in the Install into game dialog |
 
 Known issue with [ukrainian-ui-131.md](ukrainian-ui-131.md): its note on the campaign screen (1.31.1 reads
 `UI/campaigninfoclassic.txt`) is contradicted by plan `full-translation.md` unit U0 (owner's in-game test, 2026-12-31):

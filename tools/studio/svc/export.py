@@ -114,7 +114,7 @@ class ExportMixin:
 
     def set_settings(self, patch: dict) -> dict:
         """Змінити налаштування (auto_trim/denoise/loudness). Уже обрані файли не чіпає —
-        їх оновлює «Застосувати до обраних дублів» (reexport_group)."""
+        їх оновлює «Оновити файли гри (N)» (reexport_group)."""
         with self.lock:
             try:
                 return self.settings.update(patch)
