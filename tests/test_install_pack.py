@@ -160,3 +160,38 @@ def test_cli_main_and_run_py_wiring(world, monkeypatch):
     run.main(["uninstall", "--target", "legacy", "--parts", "text"])
     assert got[0][-9:] == ["install", "--target", "reforged", "--parts", "text", "--full", "--ref", "abc", "--apply"]
     assert got[1][-5:] == ["uninstall", "--target", "legacy", "--parts", "text"][-5:]
+
+
+@pytest.mark.parametrize("rel,ok", [
+    ("Units/HumanUnitStrings.txt", True), ("UI/framedef/globalstrings.fdf", True), ("movies/captions/intro.srt", True),
+    ("classic/roc/human01.w3m", True), ("classic/tft/orcx01.w3x", True), ("fonts/frizqt__.ttf", True),
+    ("Maps/FrozenThrone/(2)amazonia.w3x", False), ("maps/(4)lostemple.w3m", False), ("custom/(2)x.w3x", False),
+    ("Units/UnitBalance.slk", False), ("Units/HumanUnitFunc.txt", False), ("UI/MiscData.txt", False),
+    ("Scripts/common.j", False), ("Scripts/blizzard.j", False), ("common.ai", False),
+])
+def test_lan_forbidden_paths_adr_0008(rel, ok):
+    assert (ip.lan_forbidden(rel) is None) is ok
+
+
+def test_plan_never_writes_lan_breaking_files(world):
+    game = world[0]
+    src = game.parent / "src.bin"
+    src.write_bytes(b"X")
+    tree = {"Maps/FrozenThrone/(2)amazonia.w3x": src, "Units/UnitBalance.slk": src, "classic/roc/human01.w3m": src}
+    pl = ip.plan_text(game, tree)
+    assert [f["rel"] for f in pl["files"]] == ["classic/roc/human01.w3m"]
+    assert all(s["reason"].startswith("ADR 0008") for s in pl["skipped"])
+    ip.apply_text(game, tree, {"commit": "x"})
+    assert not (game / "Maps").exists() and not (game / "Units/UnitBalance.slk").exists()
+
+
+def test_write_check_follows_symlinks_and_adr_0008(tmp_path):
+    game = tmp_path / "game"
+    (game / "Mods/Pack/Units/orc/peon").mkdir(parents=True)
+    (game / "Units/orc").mkdir(parents=True)
+    (game / "Units/orc/peon").symlink_to(game / "Mods/Pack/Units/orc/peon", target_is_directory=True)
+    assert ip.write_check("Units/HumanUnitStrings.txt", game) == "OK"
+    assert ip.write_check("classic/roc/human01.w3m", game) == "OK"
+    for rel in ("Units/orc/peon/x.wav", "Data/x", "Maps/FrozenThrone/a.w3x", "maps/b.w3m", "custom/c.w3x",
+                "classic/roc/x.w3n", "Units/UnitBalance.slk", "UI/MiscData.txt", "Scripts/common.j", "../outside.txt"):
+        assert ip.write_check(rel, game).startswith("STOP"), rel

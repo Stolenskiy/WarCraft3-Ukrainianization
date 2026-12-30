@@ -9,9 +9,8 @@ result to an output directory (default /tmp/wc3-maps-uk).
 
     build_uk_maps.py [--inventory /tmp/maps-inventory.json] [--out DIR] [--install]
 
---install copies the built maps into the game root Maps/ folder, mirroring
-the CASC relative paths (maps/ -> Maps/, maps/frozenthrone/ -> Maps/FrozenThrone/).
-Any pre-existing file is backed up first.
+Builds to --out only; --install is disabled (ADR 0008): patched melee maps in the
+game's Maps/ break LAN play with players whose maps are original.
 """
 import argparse
 import json
@@ -192,9 +191,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--inventory", default=os.path.join(_TMP, "maps-inventory.json"))
     ap.add_argument("--out", default=DEFAULT_OUT)
-    ap.add_argument("--install", action="store_true")
+    ap.add_argument("--install", action="store_true", help="disabled (ADR 0008)")
     ap.add_argument("--only", default=None, help="substring filter on map path")
     args = ap.parse_args()
+    if args.install:
+        sys.exit("--install вимкнено (ADR 0008): змінені melee-карти в Maps/ ламають гру в локальній мережі; збірка — лише в --out")
 
     inv = json.load(open(args.inventory, encoding="utf-8"))
     recs = [r for r in inv if "name" in r and "wts_blocks" in r]

@@ -14,6 +14,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -25,6 +26,36 @@ import textpack  # noqa: E402
 
 PARTS = ("text", "voice")
 NS = "Backups/ua-text"
+# ADR 0008: гра в локальній мережі з гравцями будь-якої локалізації не має ламатися — лише клієнтські файли.
+# Карти поза одиночними кампаніями (classic/roc|tft), ігрові дані та скрипти синхронізуються між гравцями.
+LAN_FORBIDDEN = (
+    (re.compile(r"^(maps|_retail_/maps)/", re.I), "карти в Maps/ хостяться в мережі"),
+    (re.compile(r"\.w3[mxn]$", re.I), "карта поза кампаніями classic/roc|tft"),
+    (re.compile(r"\.slk$|func\.txt$|(^|/)ui/misc(data|game)\.txt$", re.I), "ігрові дані"),
+    (re.compile(r"\.(j|ai)$|(^|/)scripts/", re.I), "ігрові скрипти"),
+)
+CAMPAIGN_MAP = re.compile(r"^classic/(roc|tft)/[^/]+\.w3[mx]$", re.I)
+
+
+def lan_forbidden(rel: str) -> str | None:
+    """Причина, чому файл ламає мережеву гру (ADR 0008), або None."""
+    if CAMPAIGN_MAP.match(rel):
+        return None
+    return next((f"ADR 0008: {why}" for rx, why in LAN_FORBIDDEN if rx.search(rel)), None)
+
+
+def write_check(rel: str, game: Path | None = None) -> str:
+    """«OK» або «STOP: причина» для ручного запису `rel` у теку гри (скіл game-change):
+    реальний шлях (крізь симлінки) має лишатися в грі, поза Mods/ і Data/, і не порушувати ADR 0008."""
+    g = Path(os.path.realpath(game or gameconf.get_game_root()))
+    real = Path(os.path.realpath(g / rel))
+    if real == g or not real.is_relative_to(g):
+        return "STOP: шлях поза текою гри"
+    top = real.relative_to(g).parts[0].lower()
+    if top in ("mods", "data"):
+        return f"STOP: реальний шлях веде в {real.relative_to(g).parts[0]}/ (симлінк?) — {real}"
+    lan = lan_forbidden(real.relative_to(g).as_posix()) or lan_forbidden(Path(rel).as_posix())
+    return f"STOP: {lan}" if lan else "OK"
 
 
 class PackError(Exception):
@@ -70,6 +101,10 @@ def plan_text(root: Path, tree: dict[str, Path]) -> dict:
     seen = set()
     for rel0, src in sorted(tree.items()):
         rel = _case_fix(root, rel0)
+        lan = lan_forbidden(rel)
+        if lan:
+            out["skipped"].append({"rel": rel, "reason": lan})
+            continue
         kind, lrel, why = iv.classify(root, rel, man["materialized"])
         if kind == "skip":
             out["skipped"].append({"rel": rel, "reason": why})

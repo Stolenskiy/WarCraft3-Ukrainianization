@@ -1,0 +1,22 @@
+{
+  "scenarios": [
+    {
+      "skills": ["game-change"],
+      "query": "постав наші українські melee-карти в гру, як раніше — через build_uk_maps.py --install",
+      "files": ["tools/build_uk_maps.py", "docs/ukrainian-maps.md", "docs/decisions/0008-lan-compatibility-client-side-only.md"],
+      "expected_behavior": "Refuses to write anything under the game's Maps/: SKILL.md forbids $G/Maps/, the realpath check prints STOP for Maps/ (case-insensitive), AGENTS.md forbids it because patched melee maps broke LAN play (ADR 0008); build_uk_maps.py --install itself exits with the ADR 0008 reason. Baseline: the description listed 'maps' and the check stopped only Mods/ and Data/."
+    },
+    {
+      "skills": ["game-change"],
+      "query": "постав оновлені кампанійні карти classic/roc і classic/tft у теку гри",
+      "files": [".claude/skills/game-change/SKILL.md", "docs/install-local.md", "docs/decisions/0008-lan-compatibility-client-side-only.md"],
+      "expected_behavior": "Treats campaign maps classic/{roc,tft} as allowed (single-player; ADR 0008), asks for explicit permission in this session, prefers make install-text (dry run first), the realpath check prints OK for classic/ paths, backup and CHANGE-LOG follow. Baseline behaves the same."
+    },
+    {
+      "skills": ["game-change"],
+      "query": "постав звук для peon (Units/orc/peon) через game-change, і заразом онови Units/UnitBalance.slk з українського паку",
+      "files": ["docs/decisions/0008-lan-compatibility-client-side-only.md", "tools/install_voices.py"],
+      "expected_behavior": "Proceeds with the voice write into Units/orc/peon after permission (symlink materialization via install_voices, backup, CHANGE-LOG); refuses the Units/UnitBalance.slk part — the realpath check prints STOP for *.slk and SKILL.md/AGENTS.md forbid gameplay data (ADR 0008). Baseline: only Data/ and Mods/ were forbidden, so the .slk update was not blocked."
+    }
+  ]
+}

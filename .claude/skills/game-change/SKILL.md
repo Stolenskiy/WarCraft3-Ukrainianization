@@ -1,40 +1,40 @@
 ---
 name: game-change
-description: Use before ANY write to the installed game folder (/Applications/Warcraft III Classic) — installing approved voice files from game-files/, UI fdf/fonts, maps, txt, copying, replacing or symlinking. Safe procedure covering backup, change log, symlink pitfalls, verification and rollback.
+description: Use before any write to the installed game folder (resolved by tools/gameconf.py, e.g. /Applications/Warcraft III Classic) — installing approved voice files from game-files/, UI fdf/fonts, campaign maps (classic/), txt, copying, replacing or symlinking. Safe procedure covering backup, change log, symlink pitfalls, verification and rollback.
 ---
 
-# Зміна файлів у теці гри
+# Changing files in the game folder
 
-Гра: `/Applications/Warcraft III Classic` (далі `$G`). Перед будь-яким записом — спершу
-спитати користувача (це зовнішня, важко відворотна дія), якщо він не дозволив явно в цій сесії.
+Game root `$G` = the path on the `Тека гри:` line of `make game-root` (`tools/gameconf.py`; never hardcode it). Before any write, ask
+the user (external, hard-to-reverse action) unless they explicitly allowed it in this session. Prefer the
+automated paths — `make install-text` / `make install` / `make install-voices` (dry run first, backup, rollback).
 
-## Заборонено
-- Писати в `$G/Data/` (CASC) і в `$G/Mods/**` (у т.ч. **крізь симлінки**).
-- Видаляти чужі файли. Відкат — лише з бекапу, який створили ми.
+## Forbidden
+- Writing into `$G/Data/` (CASC), `$G/Mods/**` (also **through symlinks**), `$G/Maps/`, maps outside `classic/(roc|tft)/`; changing gameplay data/scripts (ADR 0008: LAN play).
+- Deleting files we did not create (except the step-2 symlink materialization: link backed up, restored on
+  uninstall). Rollback only from our own backup.
 
-## Процедура
-1. **Ім'я зміни:** `<короткий-опис>-<YYYYMMDD>` → тека `$G/Backups/<ім'я>/`.
-2. **План:** список відносних шляхів, що будуть створені/замінені. Для кожного — куди запис
-   піде НАСПРАВДІ (симлінком може бути будь-який предок, напр. `Units/orc/<unit>`):
-   `python3 -c "import os,sys;g=os.path.realpath(sys.argv[1]);r=os.path.realpath(sys.argv[2]);print(r, 'OK' if r.startswith(g+'/') and not r.startswith((g+'/Mods/',g+'/Data/')) else 'STOP')" "$G" "$G/<rel>"`.
-   `STOP` → голоси юнітів: `$G/Units/orc/<unit>` здебільшого симлінк на `Mods/Reforged Models/...`.
-   Автоматично це робить `tools/install_voices.py` (`make install-voices APPLY=1` або кнопка
-   «Встановити в гру» в студії): матеріалізація = `unlink` симлінка → реальна тека з абсолютними
-   симлінками на кожен елемент цілі (як у `Units/orc/peon`) → наш wav звичайним файлом; у
-   `manifest.json` — шлях симлінка та його `readlink`; `--uninstall` видаляє теку (якщо в ній лише
-   наші симлінки) і повертає симлінк із тим самим рядком. Вручну, якщо потрібно: зберегти лінк у бекап **як лінк** (`cp -P`, плюс записати `readlink` у лог — він
-   відносний), прибрати лінк, створити реальну теку, у ній — симлінки на вміст оригінальної
-   цілі + наші файли поверх. Відкат: прибрати теку, `ln -s <readlink-значення>` назад.
-3. **Бекап:** кожен файл, що буде перезаписаний, скопіювати в `$G/Backups/<ім'я>/<rel>`
-   (`ditto`, зберігає атрибути). Нові файли — лише перелічити.
-4. **Застосувати** зміну (`ditto`/`cp -p`). Формат голосу перевірити: `afinfo` →
-   `1 ch, 22050 Hz, Int16`.
-5. **CHANGE-LOG.txt** у `$G/Backups/<ім'я>/` (формат як у `fix2-ukrainian-ui`): що робить зміна,
-   BACKED UP (sha256 + шлях), INSTALLED FILES (sha256), SOURCES, ROLLBACK (точні команди).
-   sha256: `shasum -a 256 <file>`.
-6. **Перевірка:** `defaults read com.blizzard.WarcraftIII "Allow Local Files"` = 1; файли на місці;
-   попросити користувача перевірити в грі (агент гру не запускає й не бачить).
-7. **Документація:** рядок у `docs/STATUS.md`; якщо з'явилась нова пастка — у `docs/gotchas.md` (1 рядок).
+## Manual procedure (only when no make target covers the change)
+1. **Change name:** `<short-description>-<YYYYMMDD>` → folder `$G/Backups/<name>/`.
+2. **Plan:** relative paths to create/replace; check each (realpath through symlinks such as `Units/orc/<unit>`,
+   not in `Mods/`/`Data/`, ADR 0008 via `lan_forbidden`) — OK or STOP with the reason:
+   `.venv/bin/python -I -c "import sys;sys.path.insert(0,'tools');import install_pack as p;print(p.write_check(sys.argv[1]))" "<rel>"` (Windows: `<venv>/Scripts/python.exe -I`)
+   `STOP` on unit voices: `$G/Units/orc/<unit>` is usually a symlink into `Mods/Reforged Models/...`.
+   `tools/install_voices.py` handles this (`make install-voices APPLY=1` or the studio's «Встановити в гру»):
+   materialization = `unlink` the symlink → real folder with absolute symlinks to every entry of the target
+   (as in `Units/orc/peon`) → our wav as a regular file; `manifest.json` stores the link path and `readlink`;
+   `--uninstall` removes the folder (if it holds only our symlinks) and restores the same `readlink`.
+   By hand: back up the link **as a link** (`cp -P`, log its relative `readlink`), remove it, create a real
+   folder with symlinks to the original target's entries plus our files. Rollback: remove the folder,
+   `ln -s <readlink value>` back.
+3. **Backup:** copy every file to be overwritten into `$G/Backups/<name>/<rel>` (macOS `ditto` keeps attributes); new files — list.
+4. **Apply** (`ditto` / `cp -p`). Check voice format (macOS `afinfo`): `1 ch, 22050 Hz, Int16`.
+5. **CHANGE-LOG.txt** in `$G/Backups/<name>/` (log lines in the style of `_changelog` in `tools/install_voices.py`): what the change does,
+   BACKED UP (sha256 + path), INSTALLED FILES (sha256), SOURCES, ROLLBACK (exact commands).
+   sha256: `shasum -a 256 <file>` (Windows: `certutil -hashfile <file> SHA256`).
+6. **Verify:** "Allow Local Files" = 1 (macOS: `defaults read com.blizzard.WarcraftIII "Allow Local Files"`;
+   `make doctor` checks it on macOS and Windows); files in place; ask the user to check in game (the agent does not launch the game and cannot see it).
+7. **Docs:** a line in `docs/STATUS.md`; a new pitfall → one line in `docs/gotchas.md`.
 
-## Відкат
-Виконати ROLLBACK із CHANGE-LOG.txt; перевірити sha256 відновлених файлів проти BACKED UP.
+## Rollback
+Run ROLLBACK from CHANGE-LOG.txt; check sha256 of restored files against BACKED UP.
