@@ -72,6 +72,15 @@ def test_size_budgets(path, limit):
     assert len((REPO / path).read_text(encoding="utf-8").splitlines()) <= limit
 
 
+def test_every_adr_has_contract_entry():
+    """Each ADR in docs/decisions/ has a row in docs/contracts.md (agreement -> test, or an explicit manual check)."""
+    doc = (REPO / "docs/contracts.md").read_text(encoding="utf-8")
+    adrs = sorted((REPO / "docs/decisions").glob("0*.md"))
+    assert adrs
+    missing = [a.name for a in adrs if not re.search(rf"^\|\s*{re.escape(a.stem[:4])}\s*\|", doc, re.M)]
+    assert not missing, f"ADRs without a contracts.md row: {missing}"
+
+
 def test_adrs_are_short():
     adrs = sorted((REPO / "docs/decisions").glob("0*.md"))
     assert len(adrs) >= 5

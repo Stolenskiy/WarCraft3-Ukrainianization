@@ -1,11 +1,12 @@
 PY := .venv/bin/python -I
 PYTHON311 ?= python3.11
-CORE_TESTS_A := tests/test_studio_core.py tests/test_eq.py tests/test_install_voices.py tests/test_guard_no_audio.py tests/test_docs_sync.py tests/test_doctor.py tests/test_game_root_api.py
-CORE_TESTS_B := tests/test_studio_proc.py tests/test_voices.py tests/test_ai_autofit.py tests/test_character.py
-CORE_TESTS_C := tests/test_gameconf.py tests/test_windows.py tests/test_run.py tests/test_textpack.py tests/test_text_overrides.py tests/test_repack_merge.py tests/test_install_pack.py tests/test_aistudio.py
+CORE_TESTS_A := tests/test_studio_core.py tests/test_eq.py tests/test_install_voices.py tests/test_docs_sync.py
+CORE_TESTS_B := tests/test_studio_proc.py tests/test_ai_autofit.py tests/test_character.py
+CORE_TESTS_C := tests/test_gameconf.py tests/test_windows.py tests/test_run.py tests/test_textpack.py tests/test_text_overrides.py tests/test_repack_merge.py tests/test_install_pack.py tests/test_aistudio.py tests/test_contracts_synthetic.py
+CORE_TESTS_D := tests/test_voices.py tests/test_guard_no_audio.py tests/test_doctor.py tests/test_game_root_api.py
 RUN := $(PY) tools/run.py
 
-.PHONY: studio test test-core lint guard check check-voices verify doctor hooks publish-voice refs \
+.PHONY: studio test test-core lint guard check check-voices contracts verify doctor hooks publish-voice refs \
         setup setup-dev setup-refs install-voices install-text install transcripts-local transcribe uninstall-voices ai-voice ai-setup ai-status docker game-root
 
 verify:      ## «перевір мою зміну» (≤ 20 с, без Chrome): lint + guard + check-voices + test-core
@@ -19,9 +20,9 @@ studio:      ## веб-студія запису озвучки (http://127.0.0.
 test:        ## усі тести (ядро, API, UI у Chrome з фейковим мікрофоном) + покриття з порогом
 	$(PY) -m pytest -q -s --cov
 
-test-core:   ## швидко, без браузера: ядро, API, обробка, голоси, guard, дрейф доків (дві групи паралельно)
+test-core:   ## швидко, без браузера: ядро, API, обробка, голоси, guard, дрейф доків (чотири групи паралельно)
 	@$(PY) -m pytest -q $(CORE_TESTS_A) & a=$$!; $(PY) -m pytest -q $(CORE_TESTS_B) & b=$$!; $(PY) -m pytest -q $(CORE_TESTS_C) & c=$$!; \
-	  r=0; wait $$a || r=1; wait $$b || r=1; wait $$c || r=1; exit $$r
+	  $(PY) -m pytest -q $(CORE_TESTS_D) & d=$$!; r=0; wait $$a || r=1; wait $$b || r=1; wait $$c || r=1; wait $$d || r=1; exit $$r
 
 lint:        ## ruff (усі tools/*.py, tests) + синтаксис JS-модулів студії (node --check)
 	.venv/bin/ruff check . && for f in tools/studio/web/js/*.js; do node --input-type=module --check < $$f || exit 1; done
@@ -31,6 +32,9 @@ guard:       ## у git немає аудіо / ресурсів гри / сек�
 
 check-voices: ## пакети голосів спільноти (voices/): формат, маніфест, ліцензія, зайві файли
 	$(RUN) check-voices
+
+contracts:   ## контракти тексту на справжніх даних (локальні кеші; без них — падіння, не пропуск): зведення RoC/TFT + Ratchet
+	$(RUN) contracts
 
 doctor:      ## чого бракує в середовищі (python 3.11/uv, ffmpeg, node, Chrome/playwright) + підказки
 	python3 tools/run.py doctor

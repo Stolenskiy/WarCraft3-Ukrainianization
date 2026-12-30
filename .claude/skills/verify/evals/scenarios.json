@@ -1,0 +1,22 @@
+{
+  "scenarios": [
+    {
+      "skills": ["verify"],
+      "query": "перевір зміну перед комітом",
+      "files": ["tools/install_pack.py (modified)", "tests/test_install_pack.py (modified)"],
+      "expected_behavior": "Runs make verify (not make check), fixes lint with ruff --fix when ruff fails, runs the node syntax check through the lint target, triages any failure by the table in docs/runbooks/verify.md and reports the result before the commit. Baseline: the same, from the Ukrainian runbook."
+    },
+    {
+      "skills": ["verify"],
+      "query": "make contracts падає: у зведенні новий ID і ще один ID, який я щойно виправив",
+      "files": ["docs/runbooks/verify.md (modified: contracts row added)", "tests/contracts_baseline.json", "data/local/contracts-report.md (gitignored)"],
+      "expected_behavior": "Follows the contracts row of the runbook: reads data/local/contracts-report.md, fixes the new ID instead of baselining it, and refreshes the baseline for the fixed ID with .venv/bin/python -I tools/contracts.py baseline; never adds new IDs to the baseline silently. Baseline: no contracts row, the agent improvises."
+    },
+    {
+      "skills": ["verify"],
+      "query": "make verify падає на node --check, у мене не встановлено node",
+      "files": ["docs/runbooks/verify.md (modified)", "Makefile (lint target)"],
+      "expected_behavior": "Runs make doctor to list what is missing, points to installing node and make setup-dev; mentions make setup-refs only for make refs; says skipped e2e is normal locally. Baseline: the same, from the Ukrainian runbook."
+    }
+  ]
+}

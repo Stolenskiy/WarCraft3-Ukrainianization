@@ -32,14 +32,16 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # `python -I` не додає теку скрипта
 ROOT = HERE.parent
 
-# Мають збігатися з Makefile (CORE_TESTS_A/B) — це перевіряє tests/test_run.py.
-CORE_TESTS_A = ["tests/test_studio_core.py", "tests/test_eq.py", "tests/test_install_voices.py", "tests/test_guard_no_audio.py",
-                "tests/test_docs_sync.py", "tests/test_doctor.py", "tests/test_game_root_api.py"]
-CORE_TESTS_B = ["tests/test_studio_proc.py", "tests/test_voices.py", "tests/test_ai_autofit.py", "tests/test_character.py"]
+# Must match the Makefile (CORE_TESTS_A..D) — checked by tests/test_run.py. Four groups keep verify under 20 s.
+CORE_TESTS_A = ["tests/test_studio_core.py", "tests/test_eq.py", "tests/test_install_voices.py", "tests/test_docs_sync.py"]
+CORE_TESTS_B = ["tests/test_studio_proc.py", "tests/test_ai_autofit.py", "tests/test_character.py"]
+CORE_TESTS_D = ["tests/test_voices.py", "tests/test_guard_no_audio.py", "tests/test_doctor.py", "tests/test_game_root_api.py"]
 # нове (кросплатформа) — теж швидке, входить у verify
 CORE_TESTS_C = ["tests/test_gameconf.py", "tests/test_windows.py", "tests/test_run.py",
                 "tests/test_textpack.py", "tests/test_text_overrides.py", "tests/test_repack_merge.py", "tests/test_install_pack.py",
-                "tests/test_aistudio.py"]
+                "tests/test_aistudio.py", "tests/test_contracts_synthetic.py"]
+CONTRACTS_TESTS = ["tests/test_contracts_data.py"]
+CONTRACTS_STRICT_ENV = "WC3UA_CONTRACTS_STRICT"
 
 
 AI_COMMANDS = ("ai-generate", "ai-setup", "ai-status", "ai-consent", "enhance-setup")
@@ -70,8 +72,8 @@ def child_env() -> dict[str, str]:
     return env
 
 
-def _call(cmd: list[str]) -> int:
-    return subprocess.run(cmd, cwd=ROOT, env=child_env()).returncode
+def _call(cmd: list[str], env: dict[str, str] | None = None) -> int:
+    return subprocess.run(cmd, cwd=ROOT, env=env or child_env()).returncode
 
 
 def _parallel(cmds: list[list[str]]) -> int:
@@ -101,7 +103,17 @@ def cmd_verify(_a) -> int:
     rc = _steps(*cheap_cmds())
     if rc:
         return rc
-    return _parallel([[*py(), "-m", "pytest", "-q", *g] for g in (CORE_TESTS_A, CORE_TESTS_B, CORE_TESTS_C)])
+    return _parallel([[*py(), "-m", "pytest", "-q", *g] for g in (CORE_TESTS_A, CORE_TESTS_B, CORE_TESTS_C, CORE_TESTS_D)])
+
+
+def cmd_contracts(_a) -> int:
+    """Contracts on real data: summary/report first, then the data-tier tests with missing data = failure."""
+    env = child_env()
+    env[CONTRACTS_STRICT_ENV] = "1"
+    rc = _call([*py(), "tools/contracts.py", "report"], env)
+    if rc:
+        return rc
+    return _call([*py(), "-m", "pytest", "-q", *CONTRACTS_TESTS], env)
 
 
 def cmd_check(_a) -> int:
@@ -262,6 +274,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--author")
     p.add_argument("--consent", action="store_true")
     add("check-voices", cmd_check_voices, "перевірка пакетів voices/")
+    add("contracts", cmd_contracts, "контракти тексту на справжніх даних (покриття RoC/TFT, якість, клавіші, LAN)")
     add("transcripts-local", cmd_transcripts, "тексти оригіналів → data/local/")
     add("refs", cmd_refs, "оригінали з гри → reference-en/")
     add("game-root", cmd_game_root, "показати/задати теку гри").add_argument("path", nargs="?")

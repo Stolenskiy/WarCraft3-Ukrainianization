@@ -67,7 +67,7 @@ def test_verify_runs_lint_guard_voices_then_parallel_tests(calls):
     assert sum("jscheck.mjs" in c for c in flat) == 1
     assert any("guard_no_audio" in c for c in flat) and any("check_voices" in c for c in flat)
     tests = [c for c in calls if "pytest" in c]
-    assert len(tests) == 3 and all("--cov" not in c for c in tests)
+    assert len(tests) == 4 and all("--cov" not in c for c in tests)
 
 
 def test_check_includes_coverage(calls):
@@ -130,10 +130,11 @@ def test_setup_without_python311_or_uv(tmp_path, monkeypatch, capsys):
 
 def test_core_test_lists_match_makefile():
     mk = (REPO / "Makefile").read_text(encoding="utf-8")
-    for name, lst in (("CORE_TESTS_A", run.CORE_TESTS_A), ("CORE_TESTS_B", run.CORE_TESTS_B)):
+    for name, lst in (("CORE_TESTS_A", run.CORE_TESTS_A), ("CORE_TESTS_B", run.CORE_TESTS_B),
+                      ("CORE_TESTS_C", run.CORE_TESTS_C), ("CORE_TESTS_D", run.CORE_TESTS_D)):
         m = re.search(rf"^{name} := (.+)$", mk, re.M)
         assert m and m.group(1).split() == lst
-    assert all((REPO / t).exists() for t in run.CORE_TESTS_A + run.CORE_TESTS_B + run.CORE_TESTS_C)
+    assert all((REPO / t).exists() for t in run.CORE_TESTS_A + run.CORE_TESTS_B + run.CORE_TESTS_C + run.CORE_TESTS_D)
 
 
 def test_cyrillic_output_survives_non_utf8_pipe():
@@ -149,3 +150,27 @@ def test_cyrillic_output_survives_non_utf8_pipe():
     r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, 'tools'); import run; run.utf8_stdio(); print('Готово')"],
                        capture_output=True, env=env, cwd=Path(__file__).resolve().parent.parent)
     assert r.returncode == 0 and "Готово" in r.stdout.decode("utf-8")
+
+
+def test_contracts_runs_report_then_data_tests_strict(monkeypatch):
+    seen = []
+
+    class R:
+        returncode = 0
+
+    monkeypatch.setattr(run.subprocess, "run", lambda cmd, **k: (seen.append((cmd, k.get("env"))), R())[1])
+    assert run.main(["contracts"]) == 0
+    assert len(seen) == 2
+    assert seen[0][0][4:] == ["tools/contracts.py", "report"]
+    assert "pytest" in seen[1][0] and "tests/test_contracts_data.py" in seen[1][0]
+    assert all(env[run.CONTRACTS_STRICT_ENV] == "1" for _, env in seen)
+
+
+def test_contracts_stops_when_report_fails(monkeypatch):
+    seen = []
+
+    class R:
+        returncode = 2
+
+    monkeypatch.setattr(run.subprocess, "run", lambda cmd, **k: (seen.append(cmd), R())[1])
+    assert run.main(["contracts"]) == 2 and len(seen) == 1
