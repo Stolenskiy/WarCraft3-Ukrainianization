@@ -3,7 +3,7 @@
 > Ліміт — 40 рядків. Нотатки гілки — у `docs/status/<гілка>.md`; їх зводять сюди під час злиття
 > (і видаляють нотатку). Історія — в git log; рішення з наслідками — `docs/decisions/`.
 
-_Оновлено: 2026-12-09_
+_Оновлено: 2026-12-31_
 ## Готово
 - Текстова українізація гри (меню 1.31, тексти, кампанійні карти) — встановлена; melee-карти — архів, у `Maps/` не ставимо (ADR 0008) (`docs/install-local.md`).
 - Кампанії: власні переклади останніх неперекладених рядків карт (tools/campaign_translations.py —
@@ -16,7 +16,8 @@ _Оновлено: 2026-12-09_
 - Оригінали (`make refs`): EN 2384 з CASC (без пари 17), RU 2401 — з рос. пакета репаку.
 - CI на GitHub (`.github/workflows/ci.yml`) = `make check`: ruff, guard, check-voices, тести з Chrome, покриття ≥ 95% (храповик).
 - Голоси спільноти: `voices/<нік>/` (FLAC, CC BY 4.0), `make publish-voice`, `make check-voices`, вибір автора у вікні встановлення.
-- Агентна готовність (feat/agentic): `AGENTS.md`, `make verify|doctor|hooks|guard`, скіли й `docs/runbooks/`, ADR, глосарій, LICENSE (MIT).
+- Агентна готовність: `AGENTS.md`, `make verify|doctor|hooks|guard`, скіли (з evals) й `docs/runbooks/` англійською, ADR, глосарій; карти модулів
+  `tools/README.md`, `tools/aistudio/README.md`, `tools/studio/README.md` та індекс `docs/README.md` — повноту стережуть тести (feat/agent-docs).
 ## Зараз
 - Кросплатформа (feat/windows-docker): `tools/gameconf.py` (шлях гри: env > `data/local/settings.json` > автопошук), `tools/run.py` (CLI без make), Windows-джоб у CI,
   `docker compose up` (Dockerfile перевірено на macOS; Windows НЕ перевірено на реальній машині). Поле «Тека гри» в UI зроблено (вкладка «Обробка» + вікно встановлення, feat/modular-redesign).
@@ -29,8 +30,7 @@ _Оновлено: 2026-12-09_
 Беклог з пріоритетами — `docs/ROADMAP.md` (далі: UI ШІ-генерації та вибір моделей, зокрема ElevenLabs; чекбокс «Текст» у вікні встановлення).
 
 ## Відомі обмеження
-- Python 3.11 (PyCASC тягне requests 2.21). Формат дублів зашитий (`paths.py`: WAV 22050 mono) —
-  для місій/обробки, можливо, знадобиться формат на рівні каталогу й мастер 48 кГц.
+- Python 3.11 (PyCASC тягне requests 2.21). Формат дублів зашитий (`paths.py`: WAV 22050 mono) — для місій, можливо, знадобиться формат на рівні каталогу й мастер 48 кГц.
 - Історія git до 2026-11-21 переписана (прибрано корпоративну пошту) — старі клони несумісні.
 
 ## Рішення (не переглядати без користувача; деталі — docs/decisions/)

@@ -1,13 +1,13 @@
-# Runbook: новий крок обробки звуку для гри
+# Runbook: a new audio processing step for the game
 
-Усі експорти (затвердження, `set_trim`/`set_tempo`, `reexport_group`, «Як у грі») йдуть ЄДИНИМ ланцюжком — крок додається один раз.
+Every export (approval, `set_trim`/`set_tempo`, `reexport_group`, «Як у грі») goes through a single chain — a step is added once.
 
-1. **Ланцюжок:** `ExportMixin._export_filters` (`tools/studio/svc/export.py`) збирає фільтри ffmpeg у строгому порядку
-   (обрізання → тиша → шум → темп → EQ → гучність; гучність із лімітером — ЗАВЖДИ останньою). Допоміжне — `tools/studio/proc.py`.
-2. **Налаштування** (якщо крок вмикається): ключ у `DEFAULT_SETTINGS` (`proc.py`), `Service.set_settings`, перемикач у вкладці «Обробка» (`web/js/settings.js`, розмітка в `index.html`).
-3. **Параметр дубля** (якщо на дубль, як `tempo`): поле в стані дубля, метод `Service` (під `self.lock`, запис у журнал,
-   повертає `line_json`), маршрут `@route` у `tools/studio/routes/process.py`, рядок у docstring `server.py` і `tools/studio/README.md`.
-4. **Кеш «Як у грі»:** ключ кешу — хеш ланцюжка; новий фільтр має потрапляти в нього автоматично — перевірити тестом.
-5. **Тести** в `tests/test_studio_proc.py`: порядок кроку, що «Як у грі» байт у байт = файл для гри, API.
-6. **Документація:** рядок у таблиці «Обробка файлу для гри» в `tools/studio/README.md`; докстрінг `proc.py`.
-7. `make verify`; UI-кнопка — `docs/runbooks/studio-e2e-test.md`.
+1. **Chain:** `ExportMixin._export_filters` (`tools/studio/svc/export.py`) collects the ffmpeg filters in a strict order
+   (manual trim → auto silence trim → denoise → tempo → character voice (pitch/formants) → EQ → character effects (growl/space) → loudness; loudness with a limiter always comes last). Helpers — `tools/studio/proc.py`.
+2. **Setting** (if the step can be switched on): a key in `DEFAULT_SETTINGS` (`proc.py`), `Service.set_settings`, a toggle in the «Обробка» tab (`tools/studio/web/js/settings.js`, markup in `tools/studio/web/index.html`).
+3. **Take parameter** (if it is per-take, like `tempo`): a field in the take state, a `Service` method (under `self.lock`, a journal entry,
+   returns `line_json`), a `@route` in `tools/studio/routes/process.py`, a line in the `server.py` docstring and `tools/studio/README.md`.
+4. **«Як у грі» cache:** `Service.preview` (`tools/studio/svc/export.py`) hashes the chain from `_base_filters` plus the loudness toggle, source paths and mtimes; a new filter added there enters the key automatically — confirm with a test.
+5. **Tests** in `tests/test_studio_proc.py`: the step's order, that «Як у грі» is byte-for-byte the game file, the API.
+6. **Docs:** a row in the step table under «Processing for the game (single chain)» in `tools/studio/README.md`; docstring in `proc.py`.
+7. `make verify`; UI button — `docs/runbooks/studio-e2e-test.md`.

@@ -1,0 +1,22 @@
+{
+  "scenarios": [
+    {
+      "skills": ["add-catalog"],
+      "query": "додай нову расу юнітів — наг (naga), щоб їхні репліки з'явилися в студії",
+      "files": ["docs/runbooks/add-catalog.md", "tools/studio/catalog.py", "tools/studio/eq_presets.json", "tests/test_eq.py"],
+      "expected_behavior": "Treats a new unit race as data only: references under reference/units/<race>/<unit>/*.wav (make refs, local, not in git), durations in the tracked data/transcripts-<race>-<unit>.json and transcripts in gitignored data/local/ (make transcribe / tools/transcribe.py, ADR 0005), a voice bible sheet docs/voice-bible/<race>.md, one line in UNIT_RACES (tools/studio/catalog.py), EQ presets <race>-<unit> in tools/studio/eq_presets.json checked by tests/test_eq.py; ends with make verify. Baseline: no skill, the agent may write a new catalog class or skip UNIT_RACES and the EQ presets."
+    },
+    {
+      "skills": ["add-catalog"],
+      "query": "додай у студію репліки місій кампанії людей — новий каталог",
+      "files": ["docs/runbooks/add-catalog.md", "tools/studio/catalog.py", "tools/studio/README.md", "tests/test_studio_core.py", "tests/conftest.py"],
+      "expected_behavior": "Reads docs/runbooks/add-catalog.md and adds a class in tools/studio/catalog.py modeled on UnitCatalog with id, title, available(), groups() -> list[Group], lines(gid) -> list[Line], an accurate Line.game_rel (path in the game root) and a Line.id unique within the group, then registers it in all_catalogs(); keeps the shared take format (paths.py: WAV 22050 mono) and the fact that /api/open-dir uses the folder of the group's first line; adds a test in tests/test_studio_core.py with synthetic fixtures from tests/conftest.py; describes it in the «Розширення» section of tools/studio/README.md and runs make verify. Baseline: the agent invents a class shape or forgets all_catalogs()/the test."
+    },
+    {
+      "skills": ["add-catalog"],
+      "query": "додав новий каталог у all_catalogs(), але в студії його немає; і одна з двох реплік з однаковим іменем не видна",
+      "files": ["docs/runbooks/add-catalog.md", "tools/studio/catalog.py", "tools/studio/routes/install.py"],
+      "expected_behavior": "Follows the runbook: all_catalogs() keeps only catalogs whose available() is True, so the class must implement available() alongside id, title, groups() -> list[Group], lines(gid) -> list[Line]; Line.id must be unique within the group, and Line.game_rel is the path in the game root so the game file and /api/open-dir land in the right folder; adds the test in tests/test_studio_core.py and runs make verify. Baseline: no runbook, the agent guesses the API shape and misses available() and the unique id."
+    }
+  ]
+}

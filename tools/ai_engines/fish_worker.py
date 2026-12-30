@@ -1,4 +1,4 @@
-"""Робітник Fish Speech S2-Pro: окремий процес у `.venv-fish` основного репозиторію (tools/ai_voice.py).
+"""Робітник Fish Speech S2-Pro: окремий процес у `.venv-fish` основного репозиторію; запускають tools/studio/aigen.py (шлях `make ai-voice`) і tools/aistudio/engines/fish.py.
 
 Вхід — JSON-файл завдань: {"repo": <tools/fish-speech>, "model": <models/fish-s2-pro>, "jobs": [
   {"out": raw.wav, "text": str, "seed": int, "temperature": float, "top_p": float,

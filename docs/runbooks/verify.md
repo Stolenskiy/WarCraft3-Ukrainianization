@@ -18,7 +18,8 @@ caches (fails, does not skip, without them); the synthetic tier is part of `make
 | `node --check` | syntax of the `tools/studio/web/js/*.js` modules (`node --input-type=module --check`) |
 | `guard` | audio/secret/game folder got into git: `git rm --cached <file>`; only FLAC in `voices/<nick>/` is allowed |
 | `check-voices` | the error names the file and the rule (format, manifest, game original, extra file) |
-| `tests/test_docs_sync.py` | drift: a route (`@route` in `routes/*.py`) missing from the `server.py` docstring / `tools/studio/README.md`; make targets and paths in `AGENTS.md`; a studio file > 300 lines |
+| `tests/test_docs_sync.py` | drift: a route (`@route` in `routes/*.py`) missing from the `server.py` docstring / `tools/studio/README.md`; make targets and paths in `AGENTS.md`; a studio file > 300 lines; a studio file missing from the README module map |
+| `tests/test_module_maps.py`, `tests/test_docs_index.py` | a `tools/*.py` / `tools/aistudio/**` module missing from `tools/README.md` / `tools/aistudio/README.md`; a `docs/**/*.md` missing from `docs/README.md`; a path in those maps that does not exist |
 | coverage below the threshold | add a test; `fail_under` in `pyproject.toml` only goes up |
 | e2e skip | normal locally without Chrome; an error in CI |
 | `make contracts` | new ID in the summary → fix the text or deliberately add it to `tests/contracts_baseline.json` (`.venv/bin/python -I tools/contracts.py baseline`); fixed ID → remove it from the baseline with the same `baseline`; details in `data/local/contracts-report.md` |

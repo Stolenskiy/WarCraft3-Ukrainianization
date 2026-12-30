@@ -1,379 +1,345 @@
-# Студія озвучки (`tools/studio/`)
+# Recording studio (`tools/studio/`)
 
-Локальний веб-застосунок для запису українських дублів поверх російського оригіналу:
-обрати репліку → послухати оригінал → записати дублі → обрати один для гри.
-Запуск: `make studio` (відкриє http://127.0.0.1:8765). Перевірка: `make check` (як CI).
+Local web app for recording Ukrainian takes over the Russian original: pick a line → hear the original → record
+takes → choose one for the game. Run: `make studio` (opens http://127.0.0.1:8765). Check: `make check` (same as CI).
 
-## Архітектура
+Contents: [Architecture](#architecture) · [Data on disk](#data-on-disk) · [Manual trim](#manual-trim) ·
+[Per-take EQ](#per-take-eq) · [Keep original](#keep-original) · [Processing for the game](#processing-for-the-game) ·
+[Microphone overload](#microphone-overload) · [Install into the game](#install-into-the-game) ·
+[Community voices](#community-voices) · [AI variants](#ai-variants) · [AI cleanup](#ai-cleanup-enhance) ·
+[Modules (Модулі)](#modules-модулі) · [Equalizer](#equalizer) · [Character preset](#character-preset) ·
+[Extensions (Розширення)](#extensions-розширення) · [API (routes)](#api-routes) · [Pitfalls](#pitfalls) · [Tests](#tests)
+
+## Architecture
 
 ```text
-web/ (index.html, js/*.js, css/*.css) UI: нативні ES-модулі, без збірки й залежностей (карта — «Модулі»)
-        │  HTTP JSON + wav (лише 127.0.0.1, POST вимагає X-Studio: 1)
-server.py + routes/*.py               HTTP-обгортка + реєстр маршрутів (`@route`) → методи Service; API — docstring server.py
-        │
-core.py → svc/*.py   Service + Store  стан, дублі, затвердження, журнал; інваріанти — docstring core.py
-proc.py                               обробка для гри: налаштування, фільтри, гучність, кеш «Як у грі»
-aifit.py                              ШІ: темп під довжину оригіналу, оцінка й рейтинг варіантів (автовибір)
-        │
-catalog.py  Catalog → Group → Line    ЗВІДКИ репліки: референси, транскрипти, voice bible
-paths.py                              усі шляхи; WC3UA_ROOT перевизначає корінь (тести)
+web/ (index.html, js/*.js, css/*.css) UI: native ES modules, no build, no dependencies (map — "Modules")
+        │  HTTP JSON + wav (127.0.0.1 only; POST requires X-Studio: 1)
+server.py + routes/*.py               HTTP wrapper + route registry (`@route`) → Service methods; API — server.py docstring
+core.py → svc/*.py   Service + Store  state, takes, approval, log; invariants — core.py docstring
+proc.py                               processing for the game: settings, filters, loudness, «Як у грі» cache
+aifit.py                              AI: tempo to the original's length, variant score and ranking (auto-pick)
+catalog.py  Catalog → Group → Line    where lines come from: references, transcripts, voice bible
+paths.py                              all paths; WC3UA_ROOT overrides the root (tests)
 ```
 
-Правило шарів: `catalog` не знає про стан, `core` не знає про HTTP, `server` не містить логіки,
-`web` спілкується тільки через API. Запис мікрофона — у браузері (AudioWorklet, мікрофон
-тримається відкритим + 0.25 с передзапису); сервер лише конвертує в формат гри через ffmpeg.
+Layer rule: `catalog` knows nothing about state, `core` nothing about HTTP, `server` holds no logic, `web` talks only
+through the API. Recording is in the browser (AudioWorklet, mic open + 0.25 s pre-roll); the server converts with ffmpeg.
 
-## Дані на диску
+## Data on disk
 
-| Що | Де |
+| What | Where |
 |---|---|
-| Стан каталогу (тексти, дублі, вибір, журнал, пресети персонажів `characters`) | `data/studio/<catalog>.json` + `.bak` (попередня версія; gitignored) |
-| Дублі | `audio/self-recorded/<catalog>/<group>/<line-stem>.takeN.wav` |
-| Кошик (відновлюється) | `audio/self-recorded/<catalog>/<group>/_deleted/` |
-| Налаштування обробки (`auto_trim`, `denoise`, `loudness`) | `data/studio/settings.json` (gitignored) |
-| Кеш «Як у грі» (≤ 200 файлів, найстаріші видаляються) | `data/studio/preview-cache/<hash>.wav` |
-| ШІ-варіанти (власний голос) | `audio/ai/<catalog>/<group>/<line-stem>.ai<k>.wav` + `.json` (див. «ШІ-варіанти») |
-| Обраний дубль для гри | `game-files/<Line.game_rel>`, напр. `game-files/Units/orc/peon/peonyes1.wav` |
+| Catalog state (texts, takes, choice, log, `characters` presets) | `data/studio/<catalog>.json` + `.bak` (previous version; gitignored) |
+| Takes (trash `_deleted/` restorable) | `audio/self-recorded/<catalog>/<group>/<line-stem>.takeN.wav` |
+| Processing settings (`auto_trim`, `denoise`, `loudness`) | `data/studio/settings.json` (gitignored) |
+| «Як у грі» cache (≤ 200 files, oldest evicted) | `data/studio/preview-cache/<hash>.wav` |
+| Chosen take / kept original for the game | `game-files/<Line.game_rel>`, e.g. `game-files/Units/orc/peon/peonyes1.wav` (+ `game-files/.originals.json` list) |
 
-| Залишений оригінал | `game-files/<Line.game_rel>` (необроблена копія) + перелік у `game-files/.originals.json` |
+Game format: WAV PCM s16, 22050 Hz, mono. By default the game copy has no edge silence.
 
-Формат гри: WAV PCM s16, 22050 Hz, mono. Копія для гри за замовчуванням без тиші на краях.
+## Manual trim
 
-**Ручне обрізання дубля** (ручки старту/кінця на хвилі): у стані дубля `"trim": {"start": с, "end": с}`
-(немає ключа = без обрізання; 0 ≤ start < end ≤ тривалість, end−start ≥ `MIN_TAKE_SEC`). Файл дубля
-ніколи не змінюється — обрізання застосовує лише експорт у гру: `Service._export_filters` ставить
-`atrim=…,asetpts=PTS-STARTPTS` ПЕРШИМ, потім авто-обрізання тиші (якщо ввімкнене), потім решту обробки.
-Зміна `trim` затвердженого дубля одразу перекопіює файл у `game-files`. API: `POST /api/trim
-{cid,gid,lid,file,start,end[,auto_trim]}` (`null,null` — скинути). UI: `mountTrim` у `web/js/trim.js`;
-прослуховування дубля в студії теж іде в межах обрізання.
+Waveform start/end handles: take state `"trim": {"start": s, "end": s}` (no key = none; 0 ≤ start < end ≤ duration,
+end−start ≥ `MIN_TAKE_SEC`). The take file never changes — `Service._export_filters` applies `atrim=…,asetpts=PTS-STARTPTS`
+first on export, then auto-trim (if on), then the rest; changing `trim` on an approved take rewrites its `game-files`
+copy at once. API `POST /api/trim {cid,gid,lid,file,start,end[,auto_trim]}` (`null,null` resets); UI `mountTrim` in
+`web/js/trim.js`; playback honours the trim.
 
-## EQ окремого дубля
+## Per-take EQ
 
-Кнопка 🎚 на картці дубля (або чип «EQ · назва», якщо профіль уже задано) відкриває діалог із повним редактором
-(`web/js/take-eq.js`, стан у дубля — ключ `"eq"`: профіль `{name, enabled, gain_db, amount, bands}`, валідація — `eq.validate`).
-Профіль дубля **замінює** груповий EQ у `_export_filters` і в прослуховуванні (`playProf` у `web/js/eq-live.js`;
-незбережена правка чута на ▶ одразу). Файл дубля не змінюється; зміна на затвердженому дублі одразу перекопіює
-файл у `game-files` (як trim). API: `POST /api/take/eq {cid,gid,lid,file,profile|null}` (`null` — скинути до групового).
+The 🎚 button on a take card (or the «EQ · name» chip) opens the full editor (`web/js/take-eq.js`; take key `"eq"`,
+profile `{name, enabled, gain_db, amount, bands}`, `eq.validate`). The take profile replaces the group EQ in
+`_export_filters` and in playback (`playProf`, `eq-live.js`; an unsaved edit is heard on ▶) and rewrites the game file on
+an approved take. API `POST /api/take/eq {cid,gid,lid,file,profile|null}` (`null` resets).
 
-## Залишити оригінал
+## Keep original
 
-Для реплік, які не треба переозвучувати (Угу, сміх, крики, звуки атаки/смерті): кнопка «Залишити оригінал (RU|EN)» на картці
-(мова — з перемикача оригіналу; клавіша <kbd>O</kbd>). Стан репліки: `"original": {"lang": "ru"|"en", "ts"}`, взаємовиключно з
-`approved` (вибір одного знімає інше; `⌘Z`-тост повертає попередній стан). Рахується як «готово»; у списку — чип «ориг. RU/EN»,
-на картці — банер зі «Скасувати». Підказка «Можна залишити оригінал» (`catalog.looks_nonverbal`): немає слів у транскрипті
-(`no_speech`) або текст — до 3 слів з вигуків (угу, ага, хм, ха-ха…).
+For lines that need no re-recording (угу, laughs, screams, attack/death sounds): «Залишити оригінал (RU|EN)» on the
+card (language from the original switch; key <kbd>O</kbd>). State `"original": {"lang": "ru"|"en", "ts"}`, exclusive
+with `approved` (`⌘Z` restores); counts as «готово» («ориг. RU/EN» chip, banner «Скасувати»). Hint «Можна залишити
+оригінал» (`catalog.looks_nonverbal`): `no_speech`, or ≤ 3 interjection words (угу, ага, хм, ха-ха…).
+The `game-files/` file is unprocessed: a 22050 Hz mono s16 WAV is copied byte for byte; another format is only
+converted by ffmpeg; `install_voices` installs it as usual. `game-files/.originals.json` = `{rel: {lang, sha256}}` —
+publishing a pack must skip every such rel (Blizzard audio). API: `POST /api/original {cid,gid,lid,lang}` (400 — bad
+language / missing), `POST /api/original/clear {cid,gid,lid}`; `line_json` has `original`, `orig_hint`.
 
-- Файл у `game-files/` — БЕЗ обробки (без обрізання, EQ, гучності). WAV 22050 Hz mono s16 копіюється байт-у-байт; інший формат
-  (напр. EN-реф з CASC) лише конвертується ffmpeg у формат гри. Інсталяція (`install_voices`) — як звичайний файл.
-- `game-files/.originals.json` — `{rel: {lang, sha256}}`. **Публікація голосового пакета МУСИТЬ пропускати всі rel із цього
-  файлу**: це аудіо Blizzard, його не комітимо й не поширюємо.
-- API: `POST /api/original {cid,gid,lid,lang}` (400 — погана мова / немає такого оригіналу), `POST /api/original/clear {cid,gid,lid}`;
-  обидва повертають репліку; у `line_json` — поля `original`, `orig_hint`. Тести: `tests/test_original.py`, e2e `test_keep_original_flow`.
+## Processing for the game (single chain)
 
-## Обробка файлу для гри (єдиний ланцюжок)
+`Service._export_filters` (`svc/export.py`) builds one ffmpeg chain for approval, `set_trim`/`set_tempo`, `reexport_group`
+and «Як у грі» (`Service.preview`) — preview equals the game file byte for byte. Fixed order (add a step:
+`docs/runbooks/add-processing-step.md`):
 
-`Service._export_filters` збирає ЄДИНИЙ ланцюжок ffmpeg — його використовують затвердження, `set_trim`/`set_tempo`,
-`reexport_group` і «Як у грі» (`Service.preview`), тож прослуховування байт у байт дорівнює файлу гри. Порядок строгий:
-
-| # | Крок | Фільтр | Коли |
+| # | Step | Filter | When |
 |---|---|---|---|
-| 1 | ручне обрізання | `atrim=start:end,asetpts=PTS-STARTPTS` | є `trim` дубля |
-| 2 | авто-обрізання тиші | `AUTO_TRIM` (silenceremove −45 дБ, запас 0.08/0.12 с) | `auto_trim` |
-| 3 | шумоговорення | `afftdn=nf=-45:nr=10,adeclick` | `denoise` (типово вимкнено) |
-| 4 | темп | `atempo=<tempo>` (висота та сама) | `tempo` дубля ≠ 1 (0.8–1.3) |
-| 5 | голос персонажа | висота: `asetrate`+`atempo`; форманти: `afftfilt` (зсув огинаючої) | пресет персонажа ввімкнено |
-| 6 | EQ персонажа | `eq.to_ffmpeg` | профіль групи |
-| 7 | ефекти персонажа | гроул: `asoftclip`+`tremolo`; простір: 2×`aecho` | пресет персонажа ввімкнено |
-| 8 | гучність | `volume=±XdB` (≤ ±18 дБ) + `alimiter=limit=0.97:level=0` | `loudness` (типово увімкнено) |
+| 1 | manual trim | `atrim=start:end,asetpts=PTS-STARTPTS` | take has `trim` |
+| 2 | auto-trim of silence | `AUTO_TRIM` (silenceremove −45 dB, padding 0.08/0.12 s) | `auto_trim` |
+| 3 | denoise | `afftdn=nf=-45:nr=10,adeclick` | `denoise` (off by default) |
+| 4 | tempo | `atempo=<tempo>` (pitch unchanged) | take `tempo` ≠ 1 (0.8–1.3) |
+| 5 | character voice | pitch: `asetrate`+`atempo`; formants: `afftfilt` (envelope shift) | character preset enabled |
+| 6 | characters EQ | `eq.to_ffmpeg` (a per-take profile replaces the group one) | group profile |
+| 7 | character effects | growl: `asoftclip`+`tremolo`; space: 2×`aecho` | character preset enabled |
+| 8 | loudness | `volume=±XdB` (≤ ±18 dB) + `alimiter=limit=0.97:level=0` | `loudness` (on by default) |
 
-- **Налаштування** — `data/studio/settings.json` `{auto_trim: true, denoise: false, loudness: true}`; `GET/POST /api/settings`;
-  перемикачі в шапці (крім «Слухати після запису» — це `localStorage`). Параметри `trim`/`auto_trim` у `/api/approve`,
-  `/api/trim`, `/api/eq/reexport` — застарілий явний override. Зміна налаштування вже обрані файли не перезаписує —
-  це робить «Застосувати до обраних дублів».
-- **Темп** — `tempo` у стані дубля, `POST /api/tempo`; «Під довжину оригіналу» ставить voice/refVoice (1.0–1.3);
-  підпис «голос … с» у UI = голос / темп. Затверджений дубль перезаписується одразу.
-- **Гучність** — середня гучність (`volumedetect`) озвученої частини оригіналу (`Line.ref_path`, без тиші на краях; кеш
-  за (шлях, mtime)) мінус гучність дубля після кроків 1–5; лімітер стелить пік на 0.97 (≈ −0.26 дБFS). `loudnorm`
-  не використовується: кліпи короткі.
-- **«Як у грі»** — `GET /api/preview?cid=&gid=&lid=&file=`: дубль для будь-якого відомого файлу; ключ кешу — хеш
-  ланцюжка + mtime дубля й оригіналу. У браузері відтворюється без живого EQ (він уже всередині).
+- `loudnorm` is not used: clips are short, so a measured `volume` gain toward the original plus a limiter is used instead.
+- **Settings** — `data/studio/settings.json` `{auto_trim: true, denoise: false, loudness: true}`; `GET/POST /api/settings`;
+  switches in «Обробка» → «Файл для гри» («Слухати після запису» is `localStorage`); `trim`/`auto_trim` are legacy
+  overrides. A change never rewrites chosen files — «Оновити файли гри (N)» does.
+- **Tempo** — `tempo` on the take, `POST /api/tempo`; «Під довжину оригіналу» sets voice/refVoice (1.0–1.3); UI
+  «голос … с» = voice / tempo. An approved take is rewritten at once.
+- **Loudness** — mean volume (`volumedetect`) of the voiced original (`Line.ref_path`, no edge silence; cached by
+  path+mtime) minus the take after steps 1–7; limiter caps peaks at 0.97 (≈ −0.26 dBFS). No `loudnorm`.
+- **«Як у грі»** — `GET /api/preview?cid=&gid=&lid=&file=`: any known take; cache key = chain + mtimes; no live EQ.
 
-Оригінал звучить російською або англійською (перемикач у шапці, `localStorage`). Англійські файли —
-`reference-en/units/<race>/<unit>/` (`make refs`); `Line.ref_en`, API `/audio/ref-en/...`;
-якщо пари немає — звучить інша мова. Без російського мовного пакета (`reference/` порожня) студія
-працює лише з англійськими (`Line.has_ru = False`).
+Original language: RU or EN (header switch, `localStorage`); English files in `reference-en/units/<race>/<unit>/`
+(`make refs`), `Line.ref_en`, `/audio/ref-en/...`; without the Russian pack only English works (`has_ru = False`).
 
-## Тести (`tests/`)
+## Microphone overload
 
-| Файл | Що | Час |
-|---|---|---|
-| `conftest.py` | тимчасовий `WC3UA_ROOT` із **синтетичними** референсами (справжні імена, синус) | — |
-| `test_studio_core.py` | Service + HTTP API: інваріанти дублів, відновлення стану, безпека, перевантаження (`peak_db`/`clipped`) | ~2 с |
-| `test_studio_proc.py` | обробка: порядок ланцюжка, темп (довжина/висота), гучність і лімітер, шумоговорення, налаштування, «Як у грі» і кеш, API | ~3 с |
-| `test_original.py` | «Залишити оригінал»: байти, `.originals.json`, взаємовиключність із дублем, API, план встановлення | ~2 с |
-| `test_character.py` | пресет персонажа: межі, фільтри (висота/форманти/гроул/простір) на синтетиці, пропозиції з voice bible, стан і застарілі файли, ШІ-дубль, API | ~2 с |
-| `test_studio_e2e_character.py` | Chrome: панель «Персонаж», A/B «з пресетом / без», «Оновити файли гри», «Скинути до voice bible» | ~5 с |
-| `test_ai_routes.py` | HTTP `/api/ai/*` і `/api/text/*` на фейкових двигунах / фейковій цілі | ~7 с |
-| `test_ai_draft.py` | ШІ-чернетка: що чернетити, референси раси, «одразу обрати» (живий запис — пріоритет), скасування, `mix`, маршрути | ~5 с |
-| `test_studio_e2e_draft.py` | Chrome: прогрес «живі / ШІ / оригінал», діалог чернетки, згода, скасування всієї чернетки | ~8 с |
-| `test_studio_e2e_ai.py` | Chrome: панель генерації, згода, черга й скасування, вибір двигуна, «Текст» у вікні встановлення | ~13 с |
-| `test_ai.py` | ШІ-варіанти: перелік/adopt/discard/безпека, схема json, конвеєр `aigen` з підмінним двигуном | ~5 с |
-| `test_ai_autofit.py` | автотривалість і автовибір: темп/межі/пояснення, оцінка й рейтинг, голос оригіналу, пріоритет живого дубля, черга, API | ~4 с |
-| `test_studio_e2e_aifit.py` | Chrome: бейджі «найкращий»/«не влазить», «★ Обрати найкращий», темп при «Взяти в дублі», автовибір після генерації | ~6 с |
-| `test_install_voices.py` | `install_voices`: план/встановлення/відкат, матеріалізація симлінків юнітів (Mods байт-у-байт), API `/api/install*` | ~1 с |
-| `test_studio_e2e.py` | Chrome + фейковий мікрофон: запис, хвилі, вибір, кошик/undo, RU/EN, раси, індикатор перевантаження, вікно «Встановити в гру»; друкує покриття JS (сума по `/static/js/*`) і шлях скріншота | ~9 с |
+While recording, |x| ≥ 0.98 (`clipCheck`, `web/js/clip.js`) reddens the meter and shows «перевантаження» (once per
+take). `add_take` stores `peak_db` and `clipped` (≥ 3 samples |x| ≥ 0.98, `svc/util.wav_peak`) on the take
+(`line_json.takes[]`; old takes → `null`/`false`); the take row shows a red badge with advice, and a toast.
 
-Аудіо гри в тестах і CI не потрібне. Нова поведінка → тест; покриття Python ≥ `fail_under`.
+## Install into the game
 
-## Перевантаження мікрофона
+«Встановити в гру» (header) opens a tree Race → Unit → files (checkboxes per level, partial group state, «нове» /
+«оновиться» / «вже в грі» / «потребує перетворення теки», skipped separately). `GET /api/install/plan` (dry run) →
+`POST /api/install {files:[game_rel]}` (`install_voices.apply` for chosen files; unknown path → 400). «Прибрати з
+гри»: `GET /api/uninstall/plan` → `POST /api/uninstall {files}` (a folder symlink is restored when none of our files
+remain). `make install-voices` / `uninstall-voices` do everything. POST needs `X-Studio` and a matching Host/Origin.
+Game folder from `tools/gameconf.py` (`WC3_GAME_ROOT` > `data/local/settings.json` > per-OS autodetect); source
+`game-files/`. Unit folder symlinks are materialized; manifest, rollback and manual procedure —
+`tools/install_voices.py` docstring, `.claude/skills/game-change/SKILL.md`, `docs/install-local.md`.
 
-Під час запису відлік |x| ≥ 0.98 (`clipCheck` у `web/js/clip.js`) червонить метр і показує «перевантаження» в панелі
-запису (раз на дубль). Сервер при `add_take` рахує з wav (stdlib `wave`+`array`) `peak_db` і `clipped`
-(≥ 3 відліки |x| ≥ 0.98, `core.wav_peak`) і зберігає їх у дублі (`line_json.takes[]`; у старих дублів полів
-немає → `peak_db: null`, `clipped: false`). У рядку дубля — червоний бейдж із порадою, після збереження — тост.
+## Community voices
 
-## Встановлення в гру
+Code: `tools/voices.py` (publish, choice, decoding, no studio dependency), `tools/check_voices.py` (`make check-voices`), `Service.voices_json/set_voice_choice/publish_voice/voice_audio`, `install_voices` `plan/apply(..., sources={rel: Path})`. Pack `voices/<nick>/` (FLAC 22050/mono/s16; live CC BY 4.0, AI licence = the engine's `output_license` (CC BY-NC 4.0 if unknown) with `engine`; `consent: true`); only these are in git. Runbook: `docs/runbooks/release-voice-pack.md`.
 
-Кнопка «Встановити в гру» (шапка) відкриває вікно з деревом Раса → Персонаж → файли (згорнуте, чекбокси на кожному
-рівні, частковий стан групи, позначки «нове» / «оновиться» / «вже в грі» / «потребує перетворення теки»; пропущене —
-окремий блок). `GET /api/install/plan` (сухий прогін, дерево з реальними назвами) → `POST /api/install {files:[game_rel]}`
-(`install_voices.apply` лише обраних; невідомий шлях → 400; теку-симлінк перетворюємо, лише якщо обрано її файл).
-Режим «Прибрати з гри»: `GET /api/uninstall/plan` (файли з маніфесту) → `POST /api/uninstall {files}`; симлінк теки
-повертається, коли в ній не лишилось наших файлів. `make install-voices` / `uninstall-voices` — усе одразу. POST — під тими ж перевірками (X-Studio, Host/Origin). Тека гри — `WC3_GAME_ROOT`
-або `/Applications/Warcraft III Classic`; джерело — `game-files/`. Теки юнітів-симлінків матеріалізуються
-(реальна тека + симлінки на елементи цілі); деталі, маніфест і відкат — docstring `tools/install_voices.py`
-і скіл `game-change`. CLI (`make install-voices` / `uninstall-voices`) працює як раніше.
-
-## Голоси спільноти
-
-Код: `tools/voices.py` (публікація, вибір, декодування; без залежності від студії), `tools/check_voices.py` (перевірка пакетів,
-`make check-voices` у `make check` і CI), `Service.voices_json/set_voice_choice/publish_voice/voice_audio`, у `install_voices`
-`plan/apply(..., sources={rel: Path})`. Пакет автора — `voices/<нік>/{voice.json, manifest.json, units/<раса>/<юніт>/<файл>.flac}`
-(FLAC 22050/mono/s16 = готові файли з `game-files/`; живі — CC BY 4.0, ШІ-репліки — CC BY-NC 4.0 з `engine` у manifest; `consent: true`); у git дозволено лише їх (`.gitignore`).
-
-| Що | Де |
+| What | Where |
 |---|---|
-| Вибір `{default:[автор…], race:{orc:а}, unit:{"orc/peon":а}, line:{"Units/…wav":а}}` | `data/studio/voice-choice.json` (gitignored) |
-| Нікнейм цього комп'ютера (запам'ятовується при публікації) | `data/studio/settings-local.json` (gitignored) |
-| Кеш FLAC→wav за sha (для встановлення й ▶) | `data/studio/voice-cache/<sha>.wav` |
+| Choice `{default:[author…], race:{orc:a}, unit:{"orc/peon":a}, line:{"Units/…wav":a}}` | `data/studio/voice-choice.json` (gitignored) |
+| This computer's nickname (remembered on publish) | `data/studio/settings-local.json` (gitignored) |
+| FLAC→wav cache by sha (install and ▶) | `data/studio/voice-cache/<sha>.wav` |
 
-Автор `local` = власна `game-files/`. Пріоритет: рядок > юніт > раса > порядок `default`; перший, у кого Є файл, виграє; якщо явно
-обраного автора файла немає — наступний за `default` і позначка `fallback`. Без збереженого вибору `default = ["local"]`
-(поведінка як раніше). API: `GET /api/voices`, `POST /api/voices/choice`, `POST /api/voices/publish`, `GET /audio/voice/<автор>/<Units/…wav>`
-(лише файли з маніфесту з тим самим sha; решта 404); докладно — docstring `server.py`, маршрути — `routes/voices.py`. UI: кнопка «Голоси спільноти» (порядок ↑↓,
-публікація зі згодою) і `<select>` автора на рівнях раса / юніт / рядок у вікні встановлення, ▶ — прослухати. Публікація пропускає (і прибирає з пакета) оригінали з `game-files/.originals.json`, а `check_voices` падає, якщо опублікований FLAC збігається з таким оригіналом; обрані дублі з `source: "ai"` позначаються `"ai": true` у manifest.json і «ШІ» в UI. Публікація не запускає git —
-повертає команди. Тести: `tests/test_voices.py` (публікація, перевірка, вибір, встановлення суміші, API, traversal) і e2e `test_community_voices_flow`.
+Author `local` = own `game-files/`. Priority: line > unit > race > `default` order; the first author that has the file
+wins; a chosen author lacking it → next in `default` order plus `fallback`; no saved choice → `default = ["local"]`.
+API: `GET /api/voices`, `POST /api/voices/choice`, `POST /api/voices/publish`, `GET /audio/voice/<author>/<Units/…wav>`
+(only manifest files with the same sha; others 404). UI: «Голоси спільноти» modal and an author `<select>` per race /
+unit / line in the install modal. Publishing skips `.originals.json` entries (`check_voices` rejects a matching FLAC);
+`source: "ai"` takes get `"ai": true` and «ШІ»; git is never run — commands are returned.
 
-## ШІ-варіанти (власний голос, локально)
+## AI variants
 
-Окреме джерело поряд зі своїми дублями: голос ШІ, клонований із ВЛАСНИХ затверджених дублів користувача
-(Fish Speech S2-Pro, `make ai-voice UNIT=peon [VARIANTS=3]`, `tools/ai_voice.py` → `studio/aigen.py`). Референси
-`reference*/` (актори) голосом НЕ є — лише для порівняння на слух. Двигун і метрики працюють у `.venv-fish`
-основного репозиторію окремими процесами (`tools/ai_engines/{fish_worker,metrics_worker}.py`, пам'ять звільняється
-після кожного); `WC3_FISH_PY/_REPO/_MODEL` перевизначають шляхи.
+Separate source next to own takes: AI voice cloned from the user's own takes (Fish Speech S2-Pro, local; `make ai-voice UNIT=peon [VARIANTS=3]`, `tools/ai_voice.py` → `aigen.py`; new engines: `docs/runbooks/add-ai-engine.md`); `reference*/` (actors) are never a voice reference. Engine and metrics run in `.venv-fish` (`tools/ai_engines/`; `WC3_FISH_PY/_REPO/_MODEL`). Files: `audio/ai/<catalog>/<group>/<line-stem>.ai<k>.wav` + `.json` sidecar (`ai.py` docstring) — game format, trimmed, loudness-matched (no EQ); `ai<k>` is its own sequence, never mixed with `takeN`. Metrics: WavLM x-vector cosine to own takes, CER via Whisper (mlx, `language=uk`); only reads studio state.
 
-| Що | Де |
+API: `line.ai` entries (fields in `ai.py` docstring, plus `fit`, `score`, `score_parts`, `rank`, `best`); `GET
+/audio/ai/<cid>/<gid>/<file>` (only the line's list); `POST /api/ai/adopt {cid,gid,lid,file}` copies the variant into
+takes (new `takeN`, `source: "ai"`, `engine`, `ai_file`); `POST /api/ai/discard` hides it. UI — `web/js/ai.js` +
+`web/css/ai.css` (hooks `AI.mount`, `AI.cueMark`, «ШІ» badge) and the generation panel (`ai-gen.js`, `ai-engine.js`,
+`ai-queue.js`, `ai-state.js`, `web/css/ai-gen.css`): consent on first use, cloud upload consent and key only in
+`data/local/settings.json`, header queue polling `/api/ai/events`. **Auto-length / auto-pick** (`aifit.py`, UI
+`web/js/ai-rank.js`): `fit` (tempo to the voice length of the original, ×0.8–×1.25, ±4 % unchanged), `score` 0–100,
+`rank`, `best`; «Взяти в дублі» with «Автотривалість» sets the new take's `tempo`; auto-pick works only without a live
+take or «Залишити оригінал». **AI draft of a unit / race** (`tools/aistudio/draft.py`, UI `web/js/ai-draft.js` +
+`web/css/ai-draft.css`): one job per line (n = 1) with neither own take nor AI variant; references — chosen own takes
+of the unit, else of the race; `approve` adopts and chooses only if nothing is chosen; progress «живі / ШІ / оригінал»
+(`studio.ai.voice_kind`, `mix` in `/api/catalogs`). Tests: `tests/test_ai_draft.py`, e2e.
+
+## AI cleanup (enhance)
+
+Local AI cleanup (Sidon, MIT): «✨ Очистити» on a take, bulk cleanup in «Обробка», progress and ETA (`web/js/enhance.js`
++ `web/css/enhance.css`; `/api/enhance/*` → `routes/enhance.py` → `svc/enhance_svc.py` →
+`tools/aistudio/enhance_jobs.py`; model installed into `.venv-enhance` by `/api/enhance/setup`, ≈ 290 MB). Result — a
+new take: `source: "enhanced"`, `enhanced_from`, `trim`/`tempo` copied, loudness normalised; `approve` swaps the
+approved take if the source was approved. Only own takes (`source: "ai"` rejected); card shows «очищено ← N».
+Tests: `tests/test_enhance.py`, e2e.
+
+## Modules (Модулі)
+
+One feature = one module per layer. UI entry is `web/js/main.js`; e2e debug surface `window.__studio`. No file > 300
+lines; every studio file has a row here (`tests/test_docs_sync.py` enforces both).
+
+| File | Role |
 |---|---|
-| ШІ-варіанти (gitignored, `audio/`) | `audio/ai/<catalog>/<group>/<line-stem>.ai<k>.wav` — формат гри, уже обрізані й вирівняні за гучністю оригіналу (без EQ) |
-| Побічний json | `<line-stem>.ai<k>.json`: `{ai:true, engine, model, seed, temperature, style, ref_takes, text, cer, similarity, dur, created, heard?, discarded?, adopted?}` |
-| Нумерація | `ai<k>` — власна, ніколи не змішується з `takeN` |
+| `server.py` | HTTP server (stdlib), host and `X-Studio` checks, dispatches `@route` handlers; full API spec in its docstring |
+| `core.py` | Re-exports the public core API (`studio.core.*`: `Service`, `Store`, helpers); state model and invariants — its docstring |
+| `proc.py` | Settings store, ffmpeg filter constants (`AUTO_TRIM`, `DENOISE`, limiter), loudness matching, preview-cache eviction |
+| `catalog.py` | `Catalog → Group → Line`: where lines come from (references, transcripts, voice bible); `all_catalogs()`, `UNIT_RACES` |
+| `paths.py` | Project paths; `WC3UA_ROOT` overrides the root (tests); `SR`, `MIN_TAKE_SEC` |
+| `ai.py` | AI variants on disk (`audio/ai/…` + sidecar json): list, hide, `voice_kind` (live / ai / orig) |
+| `aifit.py` | AI auto-length (tempo fit to the original) and variant scoring/ranking |
+| `aigen.py` | Generation pipeline (own-voice clone, Fish S2-Pro in `.venv-fish`, metrics); reads studio state only |
+| `character.py` | Character preset: limits, ffmpeg filters (pitch, formants, growl, space), voice-bible suggestion |
+| `eq.py` | EQ presets and user profiles, validation, `to_ffmpeg`, default profile per group |
+| `transcript_clean.py` | Strips Whisper hallucinations from displayed original transcripts; flags `no_speech` / `unreliable` (never edits `data/local/`) |
+| `routes/__init__.py` | Imports feature route modules to register them (voice audio before the generic `/audio/…`) |
+| `routes/registry.py` | Route registry: `@route("POST", "/api/trim")` in the feature module; server.py only dispatches; first match wins |
+| `routes/static.py` | Studio page and static files: `/` and `/static/{js,css}/<file>` (only `.js`/`.css` from `web/js`, `web/css`) |
+| `routes/catalogs.py` | Catalogs, groups, audio, and line actions (takes, original, text) |
+| `routes/process.py` | Processing for the game: manual trim, tempo, settings, «Як у грі» |
+| `routes/eq.py` | Character EQ: profiles, group assignment, per-take EQ, re-export chosen takes |
+| `routes/character.py` | Character preset per unit: state and voice-bible suggestion, save, «голос персонажа» take audio for A/B |
+| `routes/install.py` | Install into the game (install_voices): plans, apply/uninstall, open game-files folder |
+| `routes/gameroot.py` | Game folder (`tools/gameconf.py`): current path and source, save, autodetect. Never writes to the game |
+| `routes/voices.py` | Community voices: authors, choice, publish own voice, line preview |
+| `routes/aistudio.py` | AI studio: `/api/ai/*` → `AiStudio` facade (`tools/aistudio/api.py`); adopt/discard stay in `catalogs.py` |
+| `routes/enhance.py` | AI cleanup: `/api/enhance/*` → `EnhanceQueue` (`tools/aistudio/enhance_jobs.py`); one queue per Service |
+| `routes/textinstall.py` | Text pack in the install modal: targets, background dry run, apply, uninstall (`tools/install_pack.py`) |
+| `svc/__init__.py` | Package for the core split by topic (state model in `core.py` docstring) |
+| `svc/service.py` | `Service` facade: all studio actions (implemented as mixins) |
+| `svc/base.py` | `Base` mixin: catalogs/lines access, state serialization for UI (`line_json`, `group_json`), audio paths |
+| `svc/store.py` | One catalog's state on disk (`data/studio/<catalog>.json` + `.bak`) |
+| `svc/takes.py` | Takes: add, choose for the game, trash, restore, text |
+| `svc/export.py` | Export to the game: the single ffmpeg chain, trim, tempo, settings, stale `game_hash`, «Як у грі» |
+| `svc/eq_svc.py` | EQ: group profiles, per-take EQ, re-export chosen takes |
+| `svc/character_svc.py` | Character preset per unit: state (`characters` in catalog state), voice-bible suggestion, A/B audio |
+| `svc/originals.py` | «Залишити оригінал»: raw original copy in `game-files/` and `game-files/.originals.json` |
+| `svc/ai_svc.py` | AI variants: adopt into takes (with auto-length), auto-pick, hide |
+| `svc/enhance_svc.py` | AI cleanup: result becomes a new take (`source: "enhanced"`) next to the original |
+| `svc/voices_svc.py` | Community voices (`tools/voices.py`): author packs, local choice, publish |
+| `svc/util.py` | Core helpers: `StudioError`, time, take numbers, `wav_peak`, ffmpeg export, preview dir |
+| `web/index.html` | Single page shell: markup, links every CSS file, loads `js/main.js` as a module |
+| `web/js/ai.js` | AI variants of lines (AI voice cloned from the user's own takes); hooks `AI.mount`, `AI.cueMark` |
+| `web/js/ai-engine.js` | AI engine: choice, license/type/readiness badges, what to fix, cloud key and upload consent, first-consent dialog |
+| `web/js/ai-draft.js` | AI draft of a unit / race: dialog, «одразу обрати», progress «живі / ШІ / оригінал» (header, side panel, unit menu) |
+| `web/js/ai-gen.js` | «✨ Згенерувати» panel: text, style chips, references, variability, n; «Ще варіант» / «На основі цього» |
+| `web/js/ai-queue.js` | AI queue indicator in the header, cancel (incl. the whole draft), toasts, event polling |
+| `web/js/ai-rank.js` | Auto-length and auto-pick: tempo/score/«найкращий» badges, «★ Обрати найкращий для гри», auto checkboxes |
+| `web/js/ai-state.js` | Front-end AI state: status, engines, per-line generation form drafts |
+| `web/js/api.js` | HTTP client: getJSON / post (`X-Studio`) |
+| `web/js/audio.js` | Web Audio: context, decoding, playback queue (character voice as a second source), «Як у грі» |
+| `web/js/card.js` | Line card: markup, take row, click handlers (hooks AI, enhance, EQ) |
+| `web/js/catalog.js` | Catalogs (races), units: header, choice popover, opening a unit |
+| `web/js/character.js` | Character preset: pitch, formants, growl, space; voice-bible suggestion; side «A» for A/B |
+| `web/js/clip.js` | Microphone overload (clipping) |
+| `web/js/cues.js` | Cue list and navigation (filter, ↑/↓, next unapproved) |
+| `web/js/enhance.js` | AI cleanup (Sidon): «✨ Очистити» on a take, bulk cleanup in «Обробка», progress, «Було → стало» |
+| `web/js/eq-editor.js` | EQ editor: SVG curve 20 Hz…11 kHz with nodes (Pointer Events, wheel = Q, arrows) and band table |
+| `web/js/eq-live.js` | EQ: live Web Audio graph (dry/wet; wet — take or character voice), A/B loudness matching, take chip |
+| `web/js/eq-macros.js` | Simple-mode macros: a small change on top of the profile (shown on the curve) |
+| `web/js/eq-panel.js` | «Обробка» tab: profile choice, simple/advanced mode, saving via API, re-export game files |
+| `web/js/gameroot.js` | «Тека гри» field: path, source (env / settings / autodetect), badge, «Знайти автоматично», «Зберегти» |
+| `web/js/header.js` | Header: split button «Встановити в гру ▾» menu and the drawer sidebar (< 1000 px) |
+| `web/js/install-text.js` | «Текст» checkbox in the install modal: target, dry run, summary, uninstall |
+| `web/js/install.js` | «Встановити в гру / Прибрати з гри» modal |
+| `web/js/keys.js` | Global hotkeys |
+| `web/js/main.js` | Entry point: imports modules, start, `window.__studio` debug surface |
+| `web/js/phrase.js` | Server response → state (`putPhrase`), act, saving text |
+| `web/js/rec.js` | Microphone recording (AudioWorklet, pre-roll, meter, WAV encoding) |
+| `web/js/settings.js` | Processing toggles (server), original language, «Слухати після запису» |
+| `web/js/state.js` | Shared state `S` and derived helpers (current line, audio URLs, original language) |
+| `web/js/tabs.js` | Sidebar tabs «Репліки | Обробка»: each has its own scroll, the inactive one stays in the DOM (`scrollTop` kept) |
+| `web/js/takes.js` | Take and original actions: choose, unapprove, trash, restore, undo |
+| `web/js/take-eq.js` | «EQ дубля» dialog: full editor (`eq-editor.js`) for one take; an unsaved edit is audible on ▶ |
+| `web/js/tempo.js` | Take tempo (atempo) and fit to the original's length |
+| `web/js/toast.js` | Toast and ⌘Z (undo) |
+| `web/js/trim.js` | Manual take trim (handles on the waveform) |
+| `web/js/util.js` | Stateless helpers: DOM selector, escaping, formats |
+| `web/js/voice-card.js` | Voice card above a line: timbre / tempo / manner chips from the voice bible, ▶ reference, full-text popover |
+| `web/js/voices.js` | «Голоси спільноти» modal: author order, publishing own voice |
+| `web/js/wave.js` | Take waves: voice bounds, drawing, loading card waves |
+| `web/css/base.css` | Variables, reset, `[hidden]` state, popover/toast transitions, a11y |
+| `web/css/layout.css` | Page grid, main area, hotkey bar, responsive layout (< 1000 px drawer) |
+| `web/css/topbar.css` | Top bar, unit button, race progress, unit choice popover |
+| `web/css/side.css` | Left column: tabs, segments, cue list panes (inactive pane keeps `scrollTop`) |
+| `web/css/legend.css` | «Як читати» legend |
+| `web/css/record.css`, `card.css` | Record zone, meter, timer, mic picker, overload; cue card (original, UA text, «Залишити оригінал») |
+| `web/css/takes.css`, `toast.css` | Take row, waveform, trim handles, trash, «У грі» banner; toast with undo |
+| `web/css/process.css`, `eq.css`, `take-eq.css` | Processing controls and tempo panel; EQ panel, curve, bands, take chip; per-take EQ dialog |
+| `web/css/character.css`, `enhance.css` | Character preset panel; AI cleanup badge, «Обробка» section, progress |
+| `web/css/voices.css`, `install.css` | Community voices; «Встановити в гру» modal (shared modal styles) |
+| `web/css/ai.css`, `ai-gen.css`, `ai-rank.css`, `ai-draft.css` | AI accent; generate panel and header queue; auto-length/auto-pick badges; draft strip, menu, dialog |
 
-API: `line.ai = [{file, n, engine, cer, similarity, dur, style, adopted,license,seed,refs,params}]` у `/api/group` та відповідях дій;
-`GET /audio/ai/<cid>/<gid>/<file>` (лише файли зі списку репліки — шлях не будується з вводу);
-`POST /api/ai/adopt {cid,gid,lid,file}` КОПІЮЄ варіант у дублі: новий `takeN` (max+1) із `source:"ai"`, `engine`, `ai_file`
-у записі дубля — далі обрізання/темп/EQ/«Обрати для гри» як у будь-якого; `POST /api/ai/discard` ховає варіант
-(`discarded` у json, файл лишається). UI — `web/js/ai.js` + `web/css/ai.css` (хуки: `AI.mount` у `renderCard` (`card.js`),
-`AI.cueMark` у `renderCues`, бейдж «ШІ» у `takeRow`): рядки з ▶, бейджем «ШІ», двигуном, схожістю/CER,
-«Оригінал → ШІ», «Мій дубль ↔ ШІ», «Взяти в дублі»; клавіші <kbd>1</kbd>–<kbd>3</kbd> слухати, <kbd>⇧</kbd>+цифра — A/B.
-Генерація з UI (`web/js/ai-gen.js`, `ai-engine.js`, `ai-queue.js`, `ai-state.js` + `web/css/ai-gen.css`): панель «✨ Згенерувати» у розділі «ШІ-варіанти»
-(`/api/ai/*` — таблиця нижче): текст для ШІ, чипи стилю з `schema.style_presets`, вибір референсів (`/api/ai/refs`), «Варіативність», n, seed;
-параметри, яких двигун не підтримує, вимкнені з підказкою. Перша генерація → діалог згоди (+ окрема згода на вивантаження для хмарних, ключ
-пишеться лише в `data/local/settings.json`). Черга — індикатор у шапці (опитування `/api/ai/events` 1 с), тост по завершенні, варіанти
-з’являються в списку без перезавантаження. Рядок варіанта: бейдж «ШІ · CC BY-NC», двигун, «Ще варіант», «На основі цього», параметри з побічного json.
-Чекбокс «Текст» у вікні встановлення (`web/js/install-text.js`, `routes/textinstall.py`): сухий прогін у фоні → підсумок → запис кнопкою «Встановити»; відкат — «Прибрати з гри».
-Тести: `tests/test_ai_routes.py` (маршрути, фейкові двигуни), `tests/test_studio_e2e_ai.py` (Chrome).
-**Автотривалість і автовибір** (`aifit.py`, UI `web/js/ai-rank.js` + `web/css/ai-rank.css`): кожен варіант у `line.ai` має `fit`
-(темп під довжину ГОЛОСУ оригіналу — оригінал без тиші на краях тим самим `AUTO_TRIM`, інакше `duration` з `data/transcripts-*.json`;
-межі ×0.8–×1.25, ±4 % — без змін; `fits:false` + `note` пояснює, що фраза не влазить), `score` 0–100 (зважено: CER 45 %, схожість 25 %,
-тривалість після підгонки 20 %, пік/перевантаження 10 %; невідомі метрики не враховуються), `rank` і `best` (лише коли є з чим порівняти).
-«Взяти в дублі» з галочкою «Автотривалість» (типово ввімкнена) ставить новому дублю `tempo` — той самий atempo, що ⏩ Темп (файл не змінюється).
-«★ Обрати найкращий для гри» (`/api/ai/auto-pick`) і «Обирати найкращий автоматично» (`auto_pick` у `/api/ai/generate`, серед варіантів цієї генерації)
-працюють лише без обраного живого дубля й без «Залишити оригінал»: живий запис завжди має пріоритет. Пік (`peak_db`, `clipped`) пишеться в побічний json.
+CSS files are linked in `web/index.html` (`/static/css/<file>`). Hot spots for parallel work: `web/js/card.js`,
+`web/js/main.js`, `svc/export.py`.
 
-**ШІ-чернетка юніта / раси** (`tools/aistudio/draft.py`, UI `web/js/ai-draft.js` + `web/css/ai-draft.css`): «✨ ШІ-чернетка…» у бічній панелі
-(юніт або вся раса) і «✨ ШІ-чернетка раси…» в меню юнітів ставлять у чергу по завданню (n = 1, поточний двигун) на кожну репліку, де немає
-НІ власного дубля, НІ ШІ-варіанта (пропуск: залишений оригінал, без слів / без тексту, уже в черзі). Згода «це мій голос» — той самий діалог.
-Референси — обрані власні дублі юніта (автовибір), якщо їх немає — найдовші обрані дублі раси. «Одразу обрати як чернетку» (`approve`): готовий
-варіант береться в дублі (`source: "ai"`, бейдж «ШІ») і обирається для гри, лише якщо нічого не обрано й немає власного запису.
-Оцінка часу, прогрес і скасування — наявна черга (у спливному списку — «Скасувати всю ШІ-чернетку»), підсумковий тост на пакет.
-Прогрес «живі / ШІ / оригінал» (`studio.ai.voice_kind`, `mix` у `/api/catalogs`): у шапці юніта, у бічній панелі, на картках меню юнітів і
-для всієї раси. Тести: `tests/test_ai_draft.py`, `tests/test_studio_e2e_draft.py`.
-Метрики: схожість = косинус x-vector WavLM (`microsoft/wavlm-base-plus-sv`) до власних дублів інших реплік; CER =
-Whisper (mlx, `language=uk`) проти тексту. Генератор лише ЧИТАЄ стан студії (`Store.save` вимкнено).
-Тести: `tests/test_ai.py` (перелік, adopt/discard, traversal, схема json, конвеєр з підмінним двигуном) і
-`test_ai_variants_section` в `test_studio_e2e.py`.
+## Equalizer
 
-## Модулі (карта; жоден файл > 300 рядків — стежить `tests/test_docs_sync.py`)
+The «Обробка» tab: a profile per character (group) with a «Чому так» explanation (voice bible), SVG curve 20 Hz –
+11 kHz (±12 dB) with nodes — drag, wheel = Q, arrows on a focused node (`eq-editor.js`). Simple mode: «Сила» 0–200 %
+(`amount` multiplies band gains) and macros (`eq-macros.js`); «Смуги» mode: band table and overall gain. Sticky A/B
+bar; deleting an own profile is a toast with «Скасувати»/⌘Z. Below — «Файл для гри» and «Тека гри» (`gameroot.js` ↔
+`GET/POST /api/game-root`). Playback uses Web Audio (`BiquadFilterNode`), heard at once; game files change only when a
+take is chosen and via «Оновити файли гри (N)» (`/api/eq/reexport`).
 
-Одна фіча = один модуль у кожному шарі. Вхід UI — `web/js/main.js`; налагоджувальна поверхня для e2e — `window.__studio`.
+- Stale files: on export the take remembers `game_hash` (fingerprint of steps 1–7 plus the `loudness` toggle; the volume gain itself is not hashed); `line.stale` and
+  `/api/eq.stale` flag files made with other EQ/processing. Records without a fingerprint are never stale.
+- Code: `eq.py` (validation, `to_ffmpeg`), export hook `Service._export_filters` (EQ after tempo/character voice, before character effects; loudness always last). Presets (read-only, in git): `eq_presets.json`; limits (`test_eq.py`): bands ≤ ±5 dB, boosted "air" highshelf not above 7 kHz, everything ≤ 11 kHz.
+- User data (gitignored): `data/studio/eq.json` — `{profiles: {id: profile}, assign: {cid: {gid: profile_id}}}`.
+- Default group profile — `<race>-<gid>` (e.g. `orc-peon`), else `orc-base` for orcs and `neutral` otherwise.
+- **New race:** add presets `<race>-<unit-folder>` to `eq_presets.json` (from `docs/voice-bible/<race>.md`; each a
+  highpass 70–90 Hz, gains within ±6 dB) and `<race>-base` if needed.
 
-| Файл | Рядків | Роль |
-|---|---|---|
-| `web/js/ai.js` | 179 | ШІ-варіанти реплік (голос ШІ, клонований із ВЛАСНИХ дублів користувача) |
-| `web/js/ai-engine.js` | 92 | Двигун ШІ: вибір, бейджі ліцензії/типу/готовності, що виправити, ключ і згода хмари, діалог згоди «мій власний голос» |
-| `web/js/ai-draft.js` | 156 | ШІ-чернетка юніта / раси: діалог, «одразу обрати», прогрес «живі / ШІ / оригінал» (шапка, бічна панель, меню юнітів) |
-| `web/js/ai-gen.js` | 166 | Панель «✨ Згенерувати»: текст, стиль-чипи, референси, варіативність, n; «Ще варіант» / «На основі цього» |
-| `web/js/ai-queue.js` | 111 | Індикатор черги ШІ в шапці, скасування (і всієї чернетки), тости, опитування подій |
-| `web/js/ai-rank.js` | 76 | Автотривалість і автовибір: бейджі темпу/оцінки/«найкращий», «★ Обрати найкращий для гри», галочки «Автотривалість» і «Обирати найкращий автоматично» |
-| `web/js/ai-state.js` | 45 | Стан ШІ на фронті: статус, двигуни, чернетки форми по репліках |
-| `web/js/api.js` | 19 | HTTP-клієнт: getJSON / post (X-Studio) |
-| `web/js/audio.js` | 94 | Web Audio: контекст, декодування, програвання черги (з «голосом персонажа» другим джерелом), «Як у грі» |
-| `web/js/card.js` | 171 | Картка репліки: розмітка, рядок дубля, обробники кліків |
-| `web/js/catalog.js` | 85 | Каталоги (раси), юніти: шапка, поповер вибору, відкриття юніта |
-| `web/js/character.js` | 127 | Пресет персонажа: висота, форманти, гроул, простір; пропозиція з voice bible; сторона «A» для A/B |
-| `web/js/clip.js` | 21 | Перевантаження мікрофона (clipping) |
-| `web/js/cues.js` | 62 | Список реплік і навігація (фільтр, ↑/↓, наступна незатверджена) |
-| `web/js/eq-editor.js` | 118 | Редактор EQ: SVG-крива 20 Гц…11 кГц з вузлами (Pointer Events, колесо = Q, стрілки) і таблиця смуг |
-| `web/js/eq-live.js` | 142 | Еквалайзер: живий граф Web Audio (dry/wet; wet — дубль або голос персонажа), вирівнювання A/B за гучністю, чип на дублі |
-| `web/js/eq-macros.js` | 18 | Макроси простого режиму: маленька зміна поверх профілю (видно на кривій) |
-| `web/js/eq-panel.js` | 173 | Вкладка «Обробка»: вибір профілю, простий/докладний режим, збереження через API, оновлення файлів гри |
-| `web/js/gameroot.js` | 40 | Поле «Тека гри»: шлях, джерело (env / налаштування / автопошук), бейдж, «Знайти автоматично», «Зберегти» |
-| `web/js/header.js` | 37 | Шапка: меню розділеної кнопки «Встановити в гру ▾» і висувна бічна панель (< 1000 px) |
-| `web/js/install-text.js` | 102 | Чекбокс «Текст» у вікні встановлення: ціль, сухий прогін, підсумок, відкат |
-| `web/js/install.js` | 183 | Вікно «Встановити в гру / Прибрати з гри» |
-| `web/js/keys.js` | 34 | Глобальні гарячі клавіші |
-| `web/js/main.js` | 40 | Точка входу: імпорт модулів, старт, налагоджувальна поверхня window.__studio |
-| `web/js/phrase.js` | 40 | Відповідь сервера → стан (putPhrase), act, збереження тексту |
-| `web/js/rec.js` | 170 | Запис з мікрофона (AudioWorklet, передзапис, метр, кодування WAV) |
-| `web/js/settings.js` | 54 | Перемикачі обробки (сервер), мова оригіналу, «Слухати після запису» |
-| `web/js/state.js` | 23 | Спільний стан студії S і похідні (поточна репліка, адреси аудіо, мова оригіналу) |
-| `web/js/tabs.js` | 20 | Вкладки бічної панелі «Репліки | Обробка»: кожна має власний скрол, неактивна лишається в DOM (scrollTop збері |
-| `web/js/takes.js` | 82 | Дії над дублями й оригіналом: обрати, зняти, кошик, відновити, undo |
-| `web/js/take-eq.js` | 146 | Діалог «EQ дубля»: повний редактор (eq-editor.js) для одного дубля; незбережена правка чута на ▶ |
-| `web/js/tempo.js` | 51 | Темп дубля (atempo) і підгонка під довжину оригіналу |
-| `web/js/toast.js` | 28 | Тост і ⌘Z (undo) |
-| `web/js/trim.js` | 104 | Ручне обрізання дубля (ручки на хвилі) |
-| `web/js/util.js` | 21 | Дрібні утиліти без стану: DOM-селектор, екранування, формати |
-| `web/js/voice-card.js` | 48 | Голосова картка над реплікою: чипи тембр / темп / манера з voice bible, ▶ еталон, поповер з повним текстом |
-| `web/js/voices.js` | 87 | Вікно «Голоси спільноти»: порядок авторів, публікація власного голосу |
-| `web/js/wave.js` | 116 | Хвилі дублів: межі голосу, малювання, завантаження хвиль картки |
-| `routes/aistudio.py` | 148 | ШІ-студія: /api/ai/* → фасад AiStudio (черга, двигуни, референси, згода) |
-| `routes/catalogs.py` | 92 | Каталоги, групи, аудіо та дії над репліками (дублі, оригінал, текст) |
-| `routes/character.py` | 22 | Пресет персонажа: стан і пропозиція, збереження, «голос персонажа» дубля для A/B |
-| `routes/eq.py` | 35 | Еквалайзер персонажа: профілі, призначення групі, перезапис обраних дублів |
-| `routes/gameroot.py` | 38 | Тека гри (tools/gameconf.py): поточний шлях і його джерело, збереження, автопошук. Нічого в гру не пише |
-| `routes/install.py` | 74 | Встановлення в гру (install_voices): плани, встановлення/відкат, відкриття теки файлів |
-| `routes/process.py` | 33 | Обробка для гри: ручне обрізання, темп, налаштування, «Як у грі» |
-| `routes/registry.py` | 74 | Реєстр маршрутів: `@route("POST", "/api/trim")` у модулі фічі; server.py лише диспетчеризує |
-| `routes/static.py` | 24 | Сторінка студії та статичні файли: / і /static/{js,css}/<файл> (лише .js/.css із web/js і web/css) |
-| `routes/textinstall.py` | 132 | Текстовий пакет у вікні встановлення: цілі, сухий прогін у фоні, запис, відкат |
-| `routes/voices.py` | 25 | Голоси спільноти: автори, вибір, публікація власного голосу, прослуховування рядка |
-| `svc/ai_svc.py` | 85 | ШІ-варіанти: «Взяти в дублі» (з автотривалістю), автовибір найкращого й приховування (оцінка — `aifit.py`) |
-| `svc/base.py` | 183 | Основа Service: доступ до каталогів/реплік, стан і серіалізація для UI, шляхи аудіо |
-| `svc/character_svc.py` | 91 | Пресет персонажа на юніт: стан (`characters` у стані каталогу), пропозиція з voice bible, прослуховування A/B (фільтри — `character.py`) |
-| `svc/eq_svc.py` | 63 | Еквалайзер: профілі груп і перезапис обраних дублів (профілі — eq.py) |
-| `svc/export.py` | 184 | Експорт у гру: єдиний ланцюжок ffmpeg, обрізання, темп, налаштування, «Як у грі» |
-| `svc/originals.py` | 85 | «Залишити оригінал»: необроблена копія оригіналу в game-files/ і game-files/.originals.json |
-| `svc/service.py` | 22 | Service — фасад: усі дії студії (реалізація по темах у міксинах) |
-| `svc/store.py` | 53 | Стан одного каталогу на диску (data/studio/<catalog>.json + .bak) |
-| `svc/takes.py` | 116 | Дублі: запис, вибір для гри, кошик, текст |
-| `svc/util.py` | 88 | Спільні дрібниці ядра: помилка, час, номери дублів, пік wav, експорт ffmpeg |
-| `svc/voices_svc.py` | 53 | Голоси спільноти (voices.py): пакети авторів, локальний вибір, публікація |
+Voice card (`voice-card.js`): timbre / tempo / manner chips from the voice-bible sheet, ▶ reference, popover.
+Header: one row (≤ 58 px), split button «Встановити в гру ▾», drawer sidebar below 1000 px (`header.js`).
 
-CSS — `web/css/<фіча>.css` (по одному на модуль вище, підключені в `index.html`). Гарячі місця для паралельної роботи: `web/js/card.js`, `web/js/main.js`, `svc/export.py`.
+## Character preset
 
-## Еквалайзер
+The «Персонаж» panel in «Обробка» (above EQ, `web/js/character.js`): pitch (±6 st), formants (±20 %), growl, space
+and tail; limits and filters in `character.py`. Character EQ is the same group profile below.
 
-Вкладка «Обробка» (бічна колонка, власний скрол): профіль на персонажа (група) з поясненням «Чому так» (тембр з voice bible),
-SVG-крива 20 Гц – 11 кГц (±12 дБ) з вузлами — тягнути (Pointer Events), колесо = Q, стрілки на сфокусованому вузлі (Shift — крупніший крок).
-Простий режим: «Сила» 0–200 % (`amount` у профілі множить підсилення смуг, як у `eq.to_ffmpeg`) і макроси Тепліше / Яскравіше / Щільніше /
-Чистіше (`eq-macros.js`). Режим «Смуги»: таблиця смуг і загальний рівень. Липка смуга A/B («A · з EQ», «B · без», ⟲ повтор). Мітка
-«змінено · Зберегти як…», видалення свого профілю — тостом зі «Скасувати»/⌘Z. Нижче — «Файл для гри» (обробка) і поле «Тека гри»
-(`gameroot.js` ↔ `GET/POST /api/game-root`: шлях, джерело env/налаштування/автопошук, «Знайти автоматично», «Зберегти»; ту саму форму
-показує вікно встановлення, якщо теку гри не знайдено). Прослуховування дублів іде через Web Audio (`BiquadFilterNode`) і чується одразу;
-файли для гри змінюються лише при виборі дубля та кнопкою «Оновити файли гри (N)» (`/api/eq/reexport`, запис у журнал кожної репліки).
+- **Voice-bible suggestion** (`RACE_BASE` per race + the unit sheet's «**Обробка:**» / «**Тембр:**» lines): `pitch
+  0.95` → −0.9 st, `formant −10%`, хрип/рик → growl, shown with explanation chips.
+- **State**: `data/studio/<catalog>.json` → `"characters": {gid: preset}`. No key (old files) → suggestion, disabled:
+  game files change only once enabled. «Скинути до voice bible» removes the entry. Changing the preset marks chosen
+  files stale (`game_hash`); write with «Оновити файли гри».
+- **Chain** (steps 5 and 7 above) — built-in ffmpeg filters only; applies to any take: live, cleaned or AI.
+- **A/B**: with the preset enabled, ▶ loads `/api/character/audio` (whole take, no trim/EQ; cache
+  `preview-cache/char-*.wav`) in sync with the raw take: A = character + live EQ, B = raw (RMS matched); changes save
+  after 0.5 s and are heard on the next ▶.
 
-**Голосова картка** (`voice-card.js`) над реплікою: чипи тембр / темп / манера з аркуша voice bible (необов'язкове поле
-`**Коротко:** тембр | темп | манера` має перевагу), ▶ еталон (перша «what»), поповер «усе про персонажа». **Шапка**: один рядок
-(≤ 58 px), розділена кнопка «Встановити в гру ▾» (Прибрати з гри…, Голоси спільноти… з кількістю авторів, Відкрити теку файлів гри),
-прогрес раси всередині кнопки юніта (`header.js`); до 1000 px бічна панель висувна (☰).
+## Extensions (Розширення)
 
-- Застарілі файли: при кожному експорті дубль запам'ятовує `game_hash` (відбиток ланцюжка без гучності); `line.stale` і `/api/eq.stale`
-  кажуть, що файл у грі зроблено з іншим EQ/обробкою. Кнопка «Оновити файли гри (N)» = `/api/eq/reexport`. Записи без відбитка — не застарілі.
-- Код: `eq.py` (перевірка профілю, `to_ffmpeg`), хук експорту — `Service._export_filters` (EQ іде в кінці ланцюжка).
-- Пресети (лише читання, у git): `eq_presets.json` — `{"presets": {id: {name, enabled, gain_db, bands}}}`. Межі (перевіряє test_eq): смуги до ±5 дБ, піднятий «air» (highshelf) не вище 7 кГц, усе до 11 кГц.
-- Дані користувача (gitignored): `data/studio/eq.json` — `{profiles: {id: profile}, assign: {cid: {gid: profile_id}}}`.
-- Типовий профіль групи — пресет `<раса>-<gid>` (напр. `orc-peon`), інакше `orc-base` для орків і `neutral` для решти.
-- **Нова раса:** додати в `eq_presets.json` пресети з id `<раса>-<папка юніта>` (за аркушами `docs/voice-bible/<раса>.md`;
-  кожен — highpass 70–90 Гц, підсилення в межах ±6 дБ) і за потреби `<раса>-base`; `tests/test_eq.py` перевіряє валідність.
+**New unit race** (human/undead/nightelf wired): references in `reference/units/<race>/<unit>/`, durations in
+`data/transcripts-<race>-<unit>.json` (in git), original texts in `data/local/transcripts-<race>-<unit>.json`
+(gitignored, `make transcribe` / `make transcripts-local`; ADR 0005), sheets in `docs/voice-bible/<race>.md`; if not in
+`UNIT_RACES` (`catalog.py`), add one line. Runbook: `docs/runbooks/add-catalog.md`.
 
-## Пресет персонажа (один голос — багато персонажів)
+**New line source** (campaign missions, buildings, neutral units): in `catalog.py` add a class with `id`, `title`,
+`available()`, `groups() -> list[Group]`, `lines(gid) -> list[Line]` (see `UnitCatalog`), register it in `all_catalogs()`.
+Critical: a correct `Line.game_rel` and a unique `Line.id` within a group. Limitations: shared take format (`paths.py`);
+`/api/open-dir` opens the folder of the group's first line. Test in `tests/test_studio_core.py`.
 
-Панель «Персонаж» у вкладці «Обробка» (над EQ, `web/js/character.js`): **висота** (±6 пт, тривалість і форманти ті самі),
-**форманти** (±20 %, тембр «більший/менший» без зміни тону), **гроул** (сатурація + шорсткість 30 Гц), **простір** (реверберація)
-і **хвіст**. EQ персонажа — той самий профіль групи нижче. Код: `character.py` (перевірка, ffmpeg, пропозиція), `svc/character_svc.py`.
+**New action** (e.g. "phase inversion"): mixin method in `svc/<topic>.py` (under `self.lock`, history log, `line_json`),
+`@route` in `routes/<feature>.py`, button in `web/js/<feature>.js`, invariant test.
 
-- **Пропозиція з voice bible**: расова палітра (`RACE_BASE`: орки −1 пт, форманти −10 %, гроул, сухо; нежить — довгий хвіст;
-  ельфи — +5 % формант, лісовий хвіст; люди — коротке відображення) + рядки аркуша юніта «**Обробка:**» (`pitch 0.95` → −0.9 пт,
-  `formant −10%`, «сухо» / «хвіст довгий…») і «**Тембр:**» (хрип, рик, подвійний низ → гроул). Показується з поясненням-чипами.
-- **Стан**: `data/studio/<catalog>.json` → `"characters": {gid: {enabled, pitch_st, formant_pct, drive, reverb, tail_s}}`.
-  Немає ключа (старі файли) → пропозиція, **вимкнена**: файли гри не змінюються, доки пресет не ввімкнуть. «Скинути до voice bible»
-  прибирає запис. Зміна пресета позначає обрані файли застарілими (`game_hash`); записати — «Оновити файли гри».
-- **Ланцюжок** (кроки 5 і 7 таблиці вище) — тільки вбудовані фільтри ffmpeg (rubberband не потрібен). Діє на будь-який дубль:
-  живий, «очищено» чи ШІ (`source: "ai"` після «Взяти в дублі»).
-- **A/B**: при ввімкненому пресеті ▶ дубля вантажить `/api/character/audio` (дубль цілком, без обрізання й EQ; кеш
-  `preview-cache/char-*.wav`) і грає його синхронно з сирим: A = персонаж + живий EQ, B = сирий дубль (вирівняно за RMS).
-  Підписи стають «A · з пресетом / B · без». Зміни повзунків зберігаються за 0.5 с і чути з наступного ▶.
-- Тести: `tests/test_character.py` (фільтри, висота/форманти на синтетиці, пропозиції з реальних аркушів, стан, API),
-  e2e `tests/test_studio_e2e_character.py`.
+## API (routes)
 
-## Розширення
+Full bodies and responses — `server.py` docstring; `tests/test_docs_sync.py` checks every route is in both.
 
-**Нова раса юнітів** (human/undead/nightelf уже підключені): покласти референси в
-`reference/units/<race>/<unit>/`, тривалості в `data/transcripts-<race>-<unit>.json` (`{wav: {duration}}`, у git),
-тексти оригіналів у `data/local/transcripts-<race>-<unit>.json` (gitignored, `make transcribe` / `make transcripts-local`; ADR 0005;
-без них студія показує плейсхолдер, а український текст voice bible лишається), аркуші в `docs/voice-bible/<race>.md`; якщо раси немає в
-`UNIT_RACES` (`catalog.py`), додати один рядок. Код UI/ядра не змінюється.
-
-**Нове джерело реплік** (місії кампанії, будівлі, нейтрали): у `catalog.py` створити клас із
-полями `id`, `title` і методами `available()`, `groups() -> list[Group]`, `lines(gid) -> list[Line]`
-(див. `UnitCatalog` як зразок) і додати його в `all_catalogs()`. Головне — правильний
-`Line.game_rel` (шлях файлу в корені гри) і унікальний `Line.id` у межах групи.
-Обмеження: формат дубля спільний для всіх (`paths.py`: WAV 22050 mono), а `/api/open-dir`
-відкриває теку першої репліки групи — якщо місії потребують іншого, винести це в Catalog.
-Додати тест у `tests/test_studio_core.py` (каталог з'являється, репліки вантажаться).
-
-**Нова дія** (напр. «інверсія фази»): метод у міксині `svc/<тема>.py` (під `self.lock`, лог у журнал,
-повертає `line_json`), маршрут `@route` у `routes/<фіча>.py`, кнопка/обробник у `web/js/<фіча>.js`, тест на інваріант.
-
-## API (маршрути)
-
-Повний опис тіл і відповідей — docstring `server.py`; тест `tests/test_docs_sync.py` стежить, щоб кожен маршрут був і там, і тут.
-
-| Маршрут | Призначення |
+| Route | Purpose |
 |---|---|
-| `GET /api/catalogs`, `GET /api/group/<cid>/<gid>` | каталоги з прогресом; репліки групи |
-| `GET /audio/<ref\|ref-en\|take\|game>/…`, `GET /audio/voice/<автор>/…` | аудіо (лише відомі файли) |
-| `POST /api/take` | новий дубль (тіло — wav) |
-| `POST /api/approve`, `/api/unapprove`, `/api/delete`, `/api/restore`, `/api/text` | вибір, кошик, текст репліки |
-| `POST /api/ai/adopt` (`fit`), `/api/ai/discard`, `/api/ai/auto-pick` | ШІ-варіант → дубль (з автотривалістю), сховати, автовибір найкращого → у гру (`svc/ai_svc.py`, `aifit.py`) |
-| `POST /api/trim`, `/api/tempo`, `GET /api/preview` | обрізання, темп, «Як у грі» |
-| `POST /api/take/eq` | EQ дубля: профіль замінює груповий (`null` — скинути; `svc/eq_svc.py`) |
-| `GET/POST /api/settings` | налаштування обробки |
-| `GET /api/eq`, `POST /api/eq/profile`, `/api/eq/delete`, `/api/eq/assign`, `/api/eq/reexport` | еквалайзер |
-| `GET /api/character`, `POST /api/character`, `GET /api/character/audio` | пресет персонажа юніта (висота, форманти, гроул, простір; `routes/character.py` → `svc/character_svc.py`) |
-| `GET /api/install/plan`, `POST /api/install`, `GET /api/uninstall/plan`, `POST /api/uninstall`, `POST /api/open-dir` | встановлення в гру |
-| `GET /api/game-root`, `POST /api/game-root` | тека гри (`routes/gameroot.py` → `tools/gameconf.py`) |
-| `GET /api/voices`, `POST /api/voices/choice`, `POST /api/voices/publish` | голоси спільноти |
-| `GET /api/enhance/status`, `/api/enhance/jobs`; `POST /api/enhance`, `/api/enhance/setup`, `/api/enhance/cancel` | ШІ-очищення дублів: луна й шум → новий дубль «очищено» (`routes/enhance.py` → `tools/aistudio/enhance_jobs.py`, модель Sidon у `tools/aistudio/enhance.py`) |
-| `GET /api/ai/status`, `/api/ai/engines`, `/api/ai/refs`, `/api/ai/jobs`, `/api/ai/job`, `/api/ai/events`; `POST /api/ai/consent`, `/api/ai/engine`, `/api/ai/generate`, `/api/ai/again`, `/api/ai/based-on`, `/api/ai/cancel` | ШІ-студія (`routes/aistudio.py` → `tools/aistudio/api.py`; план `docs/plans/ai-studio-ui.md`) |
-| `GET /api/ai/draft`, `POST /api/ai/draft`, `POST /api/ai/draft/cancel` | ШІ-чернетка юніта / раси: план, у чергу, скасувати (`tools/aistudio/draft.py`) |
-| `GET /api/text/targets`, `/api/text/job`; `POST /api/text/plan`, `/api/text/apply`, `/api/text/uninstall` | чекбокс «Текст» у вікні встановлення (`routes/textinstall.py` → `tools/install_pack.py`) |
+| `GET /api/catalogs`, `GET /api/group/<cid>/<gid>` | catalogs with progress and `mix`; group lines |
+| `GET /audio/<ref\|ref-en\|take\|game\|ai>/…`, `GET /audio/voice/<author>/…` | audio (known files only) |
+| `POST /api/take`, `/api/approve`, `/api/unapprove`, `/api/delete`, `/api/restore`, `/api/text`, `/api/original`, `/api/original/clear` | new take (wav), choose, trash, restore, line text, «Залишити оригінал» keep / drop |
+| `POST /api/ai/adopt` (`fit`), `/api/ai/discard`, `/api/ai/auto-pick` | AI variant → take (with auto-length), hide, auto-pick best → game (`svc/ai_svc.py`, `aifit.py`) |
+| `GET/POST /api/settings`, `POST /api/trim`, `/api/tempo`, `GET /api/preview`, `POST /api/take/eq` | settings, trim, tempo, «Як у грі», per-take EQ (`null` resets; `svc/eq_svc.py`) |
+| `GET /api/eq`, `POST /api/eq/profile`, `/api/eq/delete`, `/api/eq/assign`, `/api/eq/reexport` | equalizer |
+| `GET /api/character`, `POST /api/character`, `GET /api/character/audio` | character preset per unit (`routes/character.py` → `svc/character_svc.py`) |
+| `GET /api/install/plan`, `POST /api/install`, `GET /api/uninstall/plan`, `POST /api/uninstall`, `POST /api/open-dir` | install into the game; `GET/POST /api/game-root` — game folder (`routes/gameroot.py` → `tools/gameconf.py`) |
+| `GET /api/voices`, `POST /api/voices/choice`, `POST /api/voices/publish` | community voices |
+| `GET /api/enhance/status`, `/api/enhance/jobs`; `POST /api/enhance`, `/api/enhance/setup`, `/api/enhance/cancel` | AI cleanup: echo and noise → new take `source: "enhanced"` (`routes/enhance.py` → `tools/aistudio/enhance_jobs.py`) |
+| `GET /api/ai/status`, `/api/ai/engines`, `/api/ai/refs`, `/api/ai/jobs`, `/api/ai/job`, `/api/ai/events`; `POST /api/ai/consent`, `/api/ai/engine`, `/api/ai/generate`, `/api/ai/again`, `/api/ai/based-on`, `/api/ai/cancel` | AI studio (`routes/aistudio.py` → `tools/aistudio/api.py`; plan `docs/plans/ai-studio-ui.md`) |
+| `GET /api/ai/draft`, `POST /api/ai/draft`, `POST /api/ai/draft/cancel` | AI draft of a unit / race: plan, queue, cancel (`tools/aistudio/draft.py`) |
+| `GET /api/text/targets`, `/api/text/job`; `POST /api/text/plan`, `/api/text/apply`, `/api/text/uninstall` | «Текст» checkbox in the install modal (`routes/textinstall.py` → `tools/install_pack.py`) |
 
-## Пастки (вже наступали)
+Line actions (take, approve, trim, tempo, original, AI adopt/auto-pick, enhanced take) return the updated line (same
+shape as `/api/group`); EQ, settings, character, voices, AI jobs, enhance, text and game-root routes return their own
+shapes (see the `server.py` docstring). `/` and `/static/<kind>/<name>`
+are in `routes/static.py`.
 
-- `AudioContext.resume()` після `await` (діалог дозволу мікрофона) зависає — контекст будимо
-  синхронно в `pointerdown/keydown`; декодування — в `OfflineAudioContext`.
-- Атрибут `hidden` перекривається `display:flex` — у CSS є `[hidden]{display:none!important}`.
-- `screencapture` з агента не працює; візуальна перевірка — `make test` (друкує шлях
-  скріншота; `STUDIO_SCREENSHOT=path` — куди зберегти).
+## Pitfalls (already hit)
+
+- `AudioContext.resume()` after `await` (mic permission dialog) hangs — resume synchronously in `pointerdown`/`keydown`;
+  decode in `OfflineAudioContext`.
+- `hidden` is overridden by `display:flex` — `base.css` has `[hidden]{display:none!important}`.
+- `screencapture` does not work from an agent; visual check — `make test` (prints the screenshot path;
+  `STUDIO_SCREENSHOT=path`; see `docs/runbooks/studio-e2e-test.md`).
+
+## Tests
+
+Tests live in `tests/`. `conftest.py` builds a temporary `WC3UA_ROOT` with synthetic references (real names, sine
+waves) — game audio is never needed. Browser e2e tests need Chrome and a fake mic (`docs/runbooks/studio-e2e-test.md`).
+New behaviour → a test next to it; coverage ≥ `fail_under` (`pyproject.toml`). Where to look: core/API `test_studio_core.py`,
+processing chain `test_studio_proc.py`, EQ `test_eq.py`, character `test_character.py`, AI `test_ai*.py`, enhance `test_enhance.py`,
+install `test_install_voices.py`, voices `test_voices.py`, UI `test_studio_e2e*.py` / `test_studio_ui.py`, drift `test_docs_sync.py`.
