@@ -150,3 +150,14 @@ def test_textpack_build_patches_campaign_map(tmp_path, monkeypatch):
     out = wc3map.parse_wts(wc3map.MapArchive(built).read_file("war3map.wts"))
     assert out[1] == "Тестовий рядок"
     assert res.stats["campaign"] == {"maps": 1, "strings": 1}
+
+
+def test_patch_map_word_fixes_without_table_entry(tmp_path, monkeypatch):
+    """Точкова заміна слова в рядку upstream: рядок цілком у таблицю не потрапляє."""
+    src = make_map(tmp_path, "STRING 1\r\n{\r\nСлово Ілліданна тут\r\n}\r\n\r\nSTRING 2\r\n{\r\nІнше\r\n}\r\n")
+    monkeypatch.setattr(ct, "STRINGS", {})
+    monkeypatch.setattr(ct, "WORD_FIXES", {"map.w3m": [("Ілліданна", "Іллідана")]})
+    assert ct.applies("classic/roc/map.w3m")
+    ct.patch_map(src, tmp_path / "out.w3m")
+    out = wc3map.parse_wts(wc3map.MapArchive(tmp_path / "out.w3m").read_file("war3map.wts"))
+    assert out[1] == "Слово Іллідана тут" and out[2] == "Інше"

@@ -59,6 +59,10 @@
 - [x] nightelf — docs/voice-bible/nightelf.md (12 melee-юнітів)
 - [ ] naga / demon / creeps / critters / other (позалоговий охоплення)
 
+## Імена персонажів
+
+Українські імена й прізвиська героїв RoC+TFT (джерела, рішення) — [`docs/character-names.md`](../character-names.md).
+
 ## Довідка обсягу
 
 `data/inventory-units.csv` — 2401 файл, 155 типів юнітів.

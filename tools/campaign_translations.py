@@ -99,11 +99,11 @@ STRINGS: dict[str, dict[str, str]] = {
     },
     'nightelf05.w3m': {
         '7ed1295fb7a2ad3d': 'Друїд пазура',
-        'd27b2c4ba9617327': 'Фуріон Лютошторм',
+        'd27b2c4ba9617327': 'Малфуріон Лютошторм',
     },
     'nightelf07.w3m': {
         'c3f78e36ff1edb99': 'Архімонд',
-        'd27b2c4ba9617327': 'Фуріон Лютошторм',
+        'd27b2c4ba9617327': 'Малфуріон Лютошторм',
     },
     'nightelfx01.w3x': {
         'f75aedc160fd8a84': 'Лучниця',
@@ -111,7 +111,7 @@ STRINGS: dict[str, dict[str, str]] = {
         '5cd1c0a50e593053': 'Наїша',
         '0c0a7324621a2f1a': 'Але ці уламки... Навіщо вони потопили кораблі?',
         '4543ee110d61bf91': 'Погляньте он туди, на узбережжя.',
-        'd51eb7b40577c72d': 'Маєв Тіньова Пісня',
+        'd51eb7b40577c72d': 'Маєв Тінеспів',
         '5ce310d680327d5b': 'Рухаймося!',
         '49df1b5ad00bb488': 'Ліс занадто тихий. Нічого не ворушиться. Створіння, на яке ми полюємо, має бути '
                             'справді жахливим, якщо здатне зупинити саме дихання природи.',
@@ -123,7 +123,7 @@ STRINGS: dict[str, dict[str, str]] = {
         '4eaf9bccd31b3337': 'Тільки не поки я дихаю!',
     },
     'nightelfx04.w3x': {
-        'd51eb7b40577c72d': 'Маєв Тіньова Пісня',
+        'd51eb7b40577c72d': 'Маєв Тінеспів',
     },
     'nightelfx04interlude.w3x': {
         '5afe778d5934b34d': 'Інтерлюдія нічних ельфів X04',
@@ -136,11 +136,11 @@ STRINGS: dict[str, dict[str, str]] = {
         'c5eb5f9e2cee3ef3': 'Гравець 2',
         'e3e91fffaab2e2ff': 'Гравець 3',
         'b80c64b947bef0d4': 'Незавершена справа',
-        '071cc1fe7de03fe3': 'Тіранда Шепітвітру',
+        '071cc1fe7de03fe3': 'Тіранда Шелествітер',
         '7ed1295fb7a2ad3d': 'Друїд пазура',
         'ae2e3ae79ba6ce08': 'Гонець',
         '8be7f69e41a3a616': 'Гравець 5',
-        '09c84dc39feef161': 'Того вечора в затишній Місяцегалаві Малфуріон Лютошторм і Тіранда Шепітвітру обговорюють наслідки вторгнення Легіону.',
+        '09c84dc39feef161': 'Того вечора в затишній Місяцегалаві Малфуріон Лютошторм і Тіранда Шелествітер обговорюють наслідки вторгнення Легіону.',
         '2e3abb2eedc8758b': 'Книга борід',
         'f334b8c935fbe8ac': 'Каргін Залізоколіно',
         'b2f487095768af5f': 'Купити книгу борід',
@@ -150,7 +150,7 @@ STRINGS: dict[str, dict[str, str]] = {
         '392ecbc228f82cd3': 'Твої друїди щось придумають. Можливо, Ісера чи Алекстраза могли б надати свою--',
         'f17c97023b784d00': 'Даруйте, Шан\'до Лютошторме... жрице Тірандо... але вона наполягала, щоб її пропустили до вас.',
         'cb283ca35f5f9d3a': 'Хто ти, дівчино? Що ж такого невідкладного?',
-        '71e04f8b0a908447': 'Я — служниця Стережучої, Маєв Тіньової Пісні, тієї, що поклялася вистежити Зрадника, Іллідана.',
+        '71e04f8b0a908447': 'Я — служниця Стережучої, Маєв Тінеспів, тієї, що поклялася вистежити Зрадника, Іллідана.',
         '62020b9f96039ccd': 'Іллідан? Ану, поясни!',
         '605b6bd3a989efd4': 'Даруйте, Шан\'до, але ваш брат підняв темну армію з моря й викрав могутній демонічний артефакт! Навіть зараз моя пані б\'ється з ним на Розколотих островах! Їй негайно потрібні підкріплення!',
         '8d2e8a5f3f5c3a93': 'Я піду. Я сама поведу Вартових туди.',
@@ -162,8 +162,8 @@ STRINGS: dict[str, dict[str, str]] = {
         '6ca1e6d13342da2b': "Принц Кель'тас",
         'fa108c7d93a316fa': 'Село атакують! Не можемо ризикувати й рухати караван, доки невмерлих не відігнали.',
         '264ae47b77d25d47': 'Залишки Альянсу',
-        'd51eb7b40577c72d': 'Маєв Тіньова Пісня',
-        '071cc1fe7de03fe3': 'Тіранда Шепітвітру',
+        'd51eb7b40577c72d': 'Маєв Тінеспів',
+        '071cc1fe7de03fe3': 'Тіранда Шелествітер',
     },
     'nightelfx06interlude.w3x': {
         '84456624a97cc5d3': 'Інтерлюдія нічних ельфів X06',
@@ -210,7 +210,7 @@ STRINGS: dict[str, dict[str, str]] = {
         'cff129d2683ed187': 'Орк-розвідник',
     },
     'orc08.w3m': {
-        'c8ea610ef4d2c724': 'Ґром Пеклокрик',
+        'c8ea610ef4d2c724': 'Ґроммаш Пеклокрик',
     },
     'orcx01_02.w3x': {
         '2eb977e1f8997a2a': 'Рекксар',
@@ -284,11 +284,17 @@ STRINGS: dict[str, dict[str, str]] = {
     },
 }
 
+# Точкові виправлення слів у рядках upstream-карт (помилки на кшталт подвоєної літери):
+# у git лише пара «було → стало», сам рядок upstream лишається в кеші (ADR 0006).
+WORD_FIXES: dict[str, list[tuple[str, str]]] = {
+    'nightelf05.w3m': [("Ілліданна", "Іллідана")],
+}
+
 
 def applies(rel: str) -> bool:
     """Чи є для цього upstream-файлу (classic/roc|tft/<карта>) власні переклади."""
     p = rel.replace("\\", "/").lower()
-    return p.startswith(("classic/roc/", "classic/tft/")) and os.path.basename(p) in STRINGS
+    return p.startswith(("classic/roc/", "classic/tft/")) and (os.path.basename(p) in STRINGS or os.path.basename(p) in WORD_FIXES)
 
 
 def _patch_wts_bytes(data: bytes, repl: dict[int, str]) -> tuple[bytes | None, int | None]:
@@ -314,8 +320,8 @@ def patch_map(src, dst) -> dict:
     import wc3map  # stdlib-only; імпорт тут, щоб не ускладнювати імпорт модуля
     src, dst = os.fspath(src), os.fspath(dst)
     name = os.path.basename(src)
-    table = STRINGS.get(name, {})
-    if not table:
+    table, fixes = STRINGS.get(name, {}), WORD_FIXES.get(name, [])
+    if not table and not fixes:
         raise ValueError(f"немає перекладів для {name}")
     m = wc3map.MapArchive(src)
     h1 = wc3map.mpq_hash("war3map.wts", wc3map.MPQ_HASH_NAME_A)
@@ -333,8 +339,10 @@ def patch_map(src, dst) -> dict:
         strings = wc3map.parse_wts(data)
         repl = {}
         for sid, text in strings.items():
-            ua = table.get(text_key(text))
-            if ua is not None and text != ua:
+            ua = table.get(text_key(text), text)
+            for bad, good in fixes:
+                ua = ua.replace(bad, good)
+            if text != ua:
                 repl[sid] = ua
         if not repl:
             continue

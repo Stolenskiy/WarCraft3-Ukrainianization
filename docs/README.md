@@ -14,6 +14,7 @@ Status: **reference** (current), **runbook**, **ADR**, **plan — active / done*
 | [contracts.md](contracts.md) | reference | ADR → agreement → test map, tiers S/D/M, how to extend, known gaps |
 | [gotchas.md](gotchas.md) | reference | Expensive-to-rediscover facts (CASC, symlinks, Whisper, macOS, Docker, text) |
 | [GLOSSARY.md](GLOSSARY.md) | reference (uk) | Ukrainian terms ↔ code names (дубль = take, репліка = line …) |
+| [character-names.md](character-names.md) | reference (uk) | Ukrainian character names and epithets RoC+TFT: current forms, sources, owner's decisions |
 | [maintainers.md](maintainers.md) | reference (uk) | One-time GitHub settings, branch protection, merge process — owner only |
 | [status/README.md](status/README.md) | reference (uk) | Convention for per-branch notes in `docs/status/`; no open notes right now |
 | [voice-bible/README.md](voice-bible/README.md) | reference (uk) | Voice bible methodology: how each character sounds (single source of truth) |
