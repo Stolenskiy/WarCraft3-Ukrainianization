@@ -20,7 +20,18 @@ def test_table_structure():
             assert isinstance(ua, str) and ua.strip(), (name, hk)
             assert "|c" in ua or any(ch.isalpha() for ch in ua)
             assert ua.count("|c") == ua.count("|r"), (name, hk, ua)  # розмітка кольору збалансована
+            assert "|r|r" not in ua, (name, hk, ua)                  # зайвий закривач кольору
+            assert not re.search(r"[ЁёЫыЭэЪъ]", ua), (name, hk, ua)  # без російських літер
             assert "\n" not in ua or "\r\n" in ua, (name, hk)        # рядки wts — з CRLF
+
+
+def test_table_values_pass_quality_rules():
+    """Наші рядки в таблиці: без російських літер/слів, зламаної розмітки кольору й латинських залишків."""
+    import contracts
+    for name, entries in ct.STRINGS.items():
+        for hk, ua in entries.items():
+            assert contracts.quality_rules(ua) == [], (name, hk, ua)
+            assert contracts.latin_remnants(ua) == [], (name, hk, ua)
 
 
 def test_constants():
@@ -34,7 +45,7 @@ def test_constants():
 
 def test_applies():
     assert ct.applies(r"classic\roc\human01.w3m")
-    assert not ct.applies("classic/roc/human09.w3m")       # для цієї карти перекладів немає
+    assert not ct.applies("classic/roc/human05.w3m")       # для цієї карти перекладів немає
     assert not ct.applies("classic/roc/bonuscredits.w3m")  # титри не патчимо
     assert not ct.applies("Units/humanunitstrings.txt")
 
