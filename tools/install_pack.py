@@ -258,6 +258,16 @@ def run(target_id: str, parts: list[str], *, apply: bool = False, full: bool = F
             for name, r in res.stats.get("fdf", {}).items():
                 out(f"  FDF 1.31 {name}: id {r['ids']}, перекладено {r['translated']}, лишились англійськими: "
                     f"немає в upstream {len(r['missing_in_upstream'])}, інші %-специфікатори {len(r['format_mismatch'])}")
+            for name, r in res.stats.get("ui", {}).items():
+                if "missions" in r:
+                    out(f"  UI 1.31 {name}: значень {r['values']} ({r['fields']} полів), зайвих у таблиці {len(r['unused'])}, "
+                        f"не збіглись поля {len(r['mismatch'])}; місій {r['missions']}: шляхи на наші карти "
+                        f"{len(r['redirected'])}, не переспрямовано {len(r['not_redirected'])}")
+                    for x in r["not_redirected"]:
+                        out(f"    шлях як був {x['key']}: {x['path']} ({x['reason']})")
+                else:
+                    out(f"  UI 1.31 {name}: рядків перекладено {r['lines']}, зайвих у таблиці {len(r['unused'])}, "
+                        f"не збіглись {len(r['mismatch'])}")
             if "fonts" in res.stats:
                 out(f"  шрифти з вашої гри: {', '.join(res.stats['fonts']) or 'немає'}")
             for s in res.skipped + [f"{x['rel']}: {x['reason']}" for x in pl["skipped"]]:

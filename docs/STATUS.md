@@ -3,28 +3,28 @@
 > Ліміт — 40 рядків. Нотатки гілки — у `docs/status/<гілка>.md`; їх зводять сюди під час злиття
 > (і видаляють нотатку). Історія — в git log; рішення з наслідками — `docs/decisions/`.
 
-_Оновлено: 2026-12-09_
+_Оновлено: 2026-12-31_
 ## Готово
 - Текстова українізація гри (меню 1.31, тексти, кампанійні карти) — встановлена; melee-карти — архів, у `Maps/` не ставимо (ADR 0008) (`docs/install-local.md`).
-- Кампанії: власні переклади останніх неперекладених рядків карт (tools/campaign_translations.py —
-  таблиця «відбиток EN-тексту → UA», накладається на upstream-карти під час збірки textpack.build);
-  покриття тексту 100% (титри-карти й «Blizzard Entertainment»/Battle.net — окремо у звіті,
-  `tools/check_text_coverage.py`; pkware-декомпресія карт — у `tools/wc3map.py`).
+- Кампанії: власні переклади рядків карт (`tools/campaign_translations.py`, відбиток EN → UA, патч у збірці);
+  покриття без титрів 100% за `tools/check_text_coverage.py` (парсер і відбитки з `tools/contracts.py`), титри — в оригіналі.
+- Повний переклад RoC+TFT (план `docs/plans/full-translation.md`): контракти `make contracts` (baseline лише ID);
+  наші `UI/campaignstrings(_exp).txt` і `machelpstrings.txt` (`tools/ui_strings.py`, `data/ui-translations/ui131.json`),
+  місії → `classic\roc|tft\…` (перемикач `campaign_map_redirect`); гарячі клавіші = EN (0 відхилень).
 - feat/text-pack: єдиний `install --target classic-1.31|reforged|legacy --parts text,voice` (текст з найновішого upstream у gitignored кеш, клавіші, FDF 1.31; ADR 0006, `docs/install/`). Reforged/legacy НЕ перевірені.
-- ADR 0005: тексти оригіналів — лише `data/local/` (`make transcripts-local`). Voice bible для 4 рас (`docs/voice-bible/`), тексти peon звірені.
-- Студія запису v3 (`tools/studio/`): усі раси, дублі/кошик/undo, вибір для гри, оригінал RU/EN.
-- Оригінали (`make refs`): EN 2384 з CASC (без пари 17), RU 2401 — з рос. пакета репаку.
-- CI на GitHub (`.github/workflows/ci.yml`) = `make check`: ruff, guard, check-voices, тести з Chrome, покриття ≥ 95% (храповик).
-- Голоси спільноти: `voices/<нік>/` (FLAC, CC BY 4.0), `make publish-voice`, `make check-voices`, вибір автора у вікні встановлення.
-- Агентна готовність (feat/agentic): `AGENTS.md`, `make verify|doctor|hooks|guard`, скіли й `docs/runbooks/`, ADR, глосарій, LICENSE (MIT).
+- ADR 0005: оригінали — лише `data/local/`; `make refs` (EN з CASC, RU з пакета репаку). Voice bible 4 рас (`docs/voice-bible/`).
+- Студія запису v3 (`tools/studio/`): усі раси, дублі/кошик/undo, вибір для гри, оригінал RU/EN, EQ.
+- Агентна готовність (`AGENTS.md`, скіли, runbooks, ADR); CI = `make check`: ruff, guard, check-voices, тести з Chrome, покриття ≥ 95% (храповик).
+- Голоси спільноти: `voices/<нік>/` (FLAC, CC BY 4.0), `make publish-voice|check-voices`.
 ## Зараз
 - Кросплатформа (feat/windows-docker): `tools/gameconf.py` (шлях гри: env > `data/local/settings.json` > автопошук), `tools/run.py` (CLI без make), Windows-джоб у CI,
   `docker compose up` (Dockerfile перевірено на macOS; Windows НЕ перевірено на реальній машині). Поле «Тека гри» в UI зроблено (вкладка «Обробка» + вікно встановлення, feat/modular-redesign).
-- Встановлення в гру: кнопка «Встановити в гру» в студії або `make install-voices` (симлінки юнітів матеріалізуються з відкатом, `tools/install_voices.py`). Попередження про перевантаження мікрофона (бейдж у дублі).
-- Користувач сам озвучує Орду в студії (`make studio`; «Залишити оригінал» — `game-files/.originals.json`; EQ — груповий або свій на дублі).
+- Озвучка на паузі (спершу переклад). Встановлення голосу: «Встановити в гру» в студії або `make install-voices` (симлінки з відкатом).
 - ШІ-варіанти власним голосом: `make ai-voice UNIT=peon` (Fish S2-Pro, референс — власні дублі) → розділ «ШІ-варіанти»
   на картці (A/B, «Взяти в дублі» → дубль «ШІ»). Пілот Орчатник: 54 варіанти, 16 «чистих»; вигуки слабкі. Деталі — README студії.
 
+- Чекає тесту власника в грі (після `make install-text FULL=1 APPLY=1`): чи 1.31.1 вантажить Reforged-збережені карти з
+  `classic/` (RoC Пролог → «Погоня за видінням»); якщо ні — `campaign_map_redirect: false`. Далі U6 `_balance`.
 ## Далі
 Беклог з пріоритетами — `docs/ROADMAP.md` (далі: UI ШІ-генерації та вибір моделей, зокрема ElevenLabs; чекбокс «Текст» у вікні встановлення).
 

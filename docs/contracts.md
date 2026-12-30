@@ -35,10 +35,10 @@ no game data); **D** = real data — local built pack + CASC-extracted EN origin
 | Campaign maps use our own WTS parser (comments between `STRING n` and `{`; credits maps counted separately) | `test_parse_wts_keeps_blocks_with_comments_between_id_and_brace` | S + D |
 | Docs drift: every ADR has a row here; every test named here exists | `test_every_adr_has_contract_entry`, `test_contracts_doc_exists_and_lists_run_commands` | S |
 
-Known gaps today (baseline = 3792 completeness IDs, 29 quality, 10 hotkeys): `UI/triggerstrings.txt`, `UI/worldeditgamestrings.txt`,
-`UI/campaignstrings*.txt`, `UI/machelpstrings.txt` and `_balance` mods are largely or wholly untranslated; campaign maps have
-3 RoC + 31 TFT gaps (plus credits maps, untranslated by policy); 1 Units + 1 FDF string; 6 real quality defects; 5 changed
-hotkeys + 1 broken `Hotkey` line; Latin remnants (proper names/labels) in 4 RoC + 19 TFT map strings.
+Known gaps today (baseline = 3583 completeness IDs, 19 quality, 0 hotkeys): `UI/triggerstrings.txt`, `UI/worldeditgamestrings.txt`
+and `_balance` mods are largely untranslated; credits maps stay original by policy; `UI/campaignstrings*.txt` keep only engine ids
+(`Background`, `AmbientSound`) and `UI/machelpstrings.txt` only key-cap labels; Latin remnants kept on purpose in 19 map strings
+(a designer's name, the TAB key, Battle.net/URL, 16 internal `COP` labels not referenced by `war3map.j`).
 
 ## How to extend
 
