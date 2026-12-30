@@ -272,3 +272,12 @@ def test_contracts_wiring():
     import run
     assert "tests/test_contracts_synthetic.py" in run.CORE_TESTS_C
     assert "tests/test_contracts_data.py" not in run.CORE_TESTS_A + run.CORE_TESTS_B + run.CORE_TESTS_C + run.CORE_TESTS_D
+
+
+def test_tip_level_count_must_match_en():
+    # лапки навколо всього списку рівнів злили б підказки рівнів в одну (так зламався [Rhla])
+    en = "[Rx]\nTip=Level |cffffcc00A|r one,Level |cffffcc00A|r two\nHotkey=A,A\n"
+    ua = '[Rx]\nTip="Рівень один (|cffffcc00A|r),Рівень два (|cffffcc00A|r)"\nHotkey=A,A\n'
+    assert ("[Rx] tip", "levels-changed") in {(f.ident, f.rule) for f in c.hotkey_problems(en, ua)}
+    ok = "[Rx]\nTip=Рівень один (|cffffcc00A|r),Рівень два (|cffffcc00A|r)\nHotkey=A,A\n"
+    assert c.hotkey_problems(en, ok) == []

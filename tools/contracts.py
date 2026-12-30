@@ -799,7 +799,12 @@ def hotkey_problems(en_text: str, ua_text: str, rel: str = "fixture") -> list[Fi
                 continue
             if [_norm_hotkeys(x) for x in ev] != [_norm_hotkeys(x) for x in uv]:
                 out.append(Finding(rel, f"[{sid}] {key}", rule="hotkey-changed", detail=f"EN={ev} UA={uv}"))
-        last = _raw_last(uitems)
+        last, elast = _raw_last(uitems), _raw_last(eitems)
+        for tip_key in textpack.PAIRS:              # one tooltip per level: quoting the whole list merges levels
+            if tip_key in last and tip_key in elast:
+                ne, nu = (len(textpack.split_values(x[tip_key].rstrip())) for x in (elast, last))
+                if ne != nu:
+                    out.append(Finding(rel, f"[{sid}] {tip_key}", rule="levels-changed", detail=f"EN={ne} UA={nu}"))
         for tip_key, hk_key in textpack.PAIRS.items():
             if tip_key not in last or hk_key not in last:
                 continue

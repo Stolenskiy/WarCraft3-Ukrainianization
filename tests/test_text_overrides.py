@@ -2,6 +2,7 @@
 import json
 
 import text_overrides as T
+from textpack import split_values
 
 SRC = """// коментар
 [ostr]
@@ -50,7 +51,7 @@ def test_load_and_repo_file(tmp_path):
         for keys in secs.values():
             for op in keys.values():
                 assert set(op) <= {"replace", "append", "set", "remove", "split_at", "unique"}
-                assert len(op.get("set", "")) < 120
+                assert all(len(x) < 120 for x in split_values(op.get("set", "")))   # кожен рівень — короткий
 
 
 def test_remove_splits_merged_line_and_drops_duplicate():
@@ -70,3 +71,24 @@ def test_remove_splits_merged_line_and_drops_duplicate():
     assert "Tip=Дослідити |cffffcc00S|rуламки" in out
     assert "Hotkey=W" not in out and "Tip=Тренувати\n" in out        # EN не має Hotkey — рядок прибрано, маркер знято
     assert n == 4
+
+
+def test_replace_keeps_level_pieces_separate():
+    # рівні через кому: лапки навколо всього списку злили б три підказки в одну
+    src = '[Rx]\nTip=Рівень один,Рівень два|r (|cffffcc00A|r),Рівень три\nUbertip="Один, з комою","Два"\n'
+    o = T.for_file({"units/x.txt": {"Rx": {
+        "Tip": {"replace": [["два|r (", "два ("]]},
+        "Ubertip": {"replace": [["Два", "Два!"]]},
+    }}}, "Units/X.txt")
+    out, _, notes = T.apply(src, o, "Units/X.txt")
+    assert notes == []
+    assert "Tip=Рівень один,Рівень два (|cffffcc00A|r),Рівень три\n" in out
+    assert 'Ubertip="Один, з комою","Два!"\n' in out
+
+
+def test_split_at_without_marker_keeps_later_line():
+    src = "[Rx]\nHotkey=S\nHotkey=T\n"
+    o = T.for_file({"units/x.txt": {"Rx": {"Hotkey": {"split_at": "Ubertip:", "unique": True}}}}, "Units/X.txt")
+    out, _, notes = T.apply(src, o, "Units/X.txt")
+    assert "Hotkey=S\nHotkey=T\n" in out                               # нічого не розділено — нічого не прибрано
+    assert notes and "не знайдено" in notes[0]

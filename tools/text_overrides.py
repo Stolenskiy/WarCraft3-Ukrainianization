@@ -42,15 +42,17 @@ def _edit(value: str, op: dict, where: str, notes: list[str]) -> str:
     if "set" in op:
         s = op["set"]
         return f'"{s}"' if "," in s and not _quoted(s) else s
-    q = _quoted(value)
-    inner = value[1:-1] if q else value
+    from textpack import split_values  # ліниво: textpack імпортує цей модуль
+    pieces = [[_quoted(x), x[1:-1] if _quoted(x) else x] for x in split_values(value)]   # рівні через кому
     for old, new in op.get("replace", []):
-        if old in inner:
-            inner = inner.replace(old, new)
-        else:
+        hit = [pc for pc in pieces if old in pc[1]]
+        for pc in hit:
+            pc[1] = pc[1].replace(old, new)
+        if not hit:
             notes.append(f"{where}: «{old}» не знайдено (upstream уже виправив?) — пропущено")
-    inner += op.get("append", "")
-    return f'"{inner}"' if q or "," in inner else inner
+    pieces[-1][1] += op.get("append", "")
+    # кожен рівень лапкуємо окремо: лапки навколо всього списку злили б рівні в один
+    return ",".join(f'"{t}"' if q or "," in t else t for q, t in pieces)
 
 
 def apply(text: str, ops: dict, rel: str = "") -> tuple[str, int, list[str]]:
@@ -59,6 +61,7 @@ def apply(text: str, ops: dict, rel: str = "") -> tuple[str, int, list[str]]:
         return text, 0, []
     lines, out, notes = text.splitlines(keepends=True), [], []
     done: set[tuple[str, str]] = set()
+    kept: set[tuple[str, str]] = set()          # unique: рядки ключа, які вже лишили
     sec = None
 
     def nl() -> None:                                  # останній рядок файлу може бути без \n
@@ -85,19 +88,23 @@ def apply(text: str, ops: dict, rel: str = "") -> tuple[str, int, list[str]]:
                 if op.get("remove"):
                     done.add((sec, kl))
                     continue
-                if op.get("unique") and (sec, kl) in done:
+                if op.get("unique") and (sec, kl) in kept:
                     continue
                 val = v.rstrip(chr(13) + chr(10))
                 end = v[len(val):]
                 if "split_at" in op:
                     idx = val.find(op["split_at"])
                     if idx > 0:
-                        out.append(f"{k}={_edit(val[:idx], op, f'{rel} [{sec}] {k.strip()}', notes)}\n")
+                        out.append(f"{k}={_edit(val[:idx], op, f'{rel} [{sec}] {k.strip()}', notes)}{end or chr(10)}")
                         out.append(f"{val[idx:]}{end}")
                         done.add((sec, kl))
+                        kept.add((sec, kl))
                         continue
+                    notes.append(f"{rel} [{sec}] {k.strip()}: маркер «{op['split_at']}» не знайдено — рядок не розділено")
                 ln = f"{k}={_edit(val, op, f'{rel} [{sec}] {k.strip()}', notes)}{end}"
                 done.add((sec, kl))
+                if "split_at" not in op:
+                    kept.add((sec, kl))   # unique: дубль прибираємо лише після справжнього розділення
         out.append(ln)
     flush(sec)
     for s, keys in ops.items():                       # нових секцій не створюємо: лише пропуск із приміткою
