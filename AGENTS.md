@@ -1,14 +1,17 @@
 # AGENTS.md — wc3-ua-voice
 
-Fan-made, non-commercial Ukrainian localization of Warcraft III Classic 1.31 (macOS): text UI plus a voice-over
+Fan-made, non-commercial Ukrainian localization of Warcraft III, mainly Classic 1.31 (developed on macOS; Windows/Linux/Docker supported,
+Reforged/legacy text targets experimental): text UI plus a voice-over
 studio (`tools/studio/`, stdlib + vanilla JS) where people record lines with their OWN voice. Quality target: «дубляж, що захоплює дух».
-Talk to the owner in Ukrainian; code, commits and these instructions stay English-friendly. First read `docs/STATUS.md`.
+Talk to the owner in the language they write in (Ukrainian). Agent-facing files (this file, skills, runbooks, ADRs, briefs) are written
+in English when created or edited; player-facing docs (README, install guides, voice bible) stay Ukrainian. Code comments, docstrings, CLI texts and commit messages keep their current language. First read `docs/STATUS.md`.
 
-## Setup and verify (Python is always `.venv/bin/python -I`)
+## Setup and verify (Python is always the venv one with `-I`: `.venv/bin/python -I`; Windows `.venv/Scripts/python.exe -I`)
 - `make doctor` — what is missing (python 3.11/uv, ffmpeg, node, Chrome). `make setup-dev` — venv + dev deps (enough for verify).
 - `make setup-refs` — PyCASC for `make refs` (game originals). `make setup` — both, plus `make hooks` (git pre-commit: guard + ruff).
-- `make verify` — lint + guard + check-voices + core tests, ≤ 20 s, no Chrome: run before EVERY commit.
+- `make verify` — lint + guard + check-voices + core tests, ≤ 20 s, no Chrome: run before every commit.
 - `make check` — exactly what CI runs (verify + e2e in Chrome + coverage ratchet). `make studio` — studio on :8765.
+- `make contracts` — text-pack contracts on real local caches (RoC/TFT gaps, quality, hotkeys, LAN); fails if caches are missing.
 - Tests never need the game: synthetic fixtures in `tests/conftest.py`.
 
 ## Task map (read only what the task needs, do not scan the repo)
@@ -30,12 +33,15 @@ Talk to the owner in Ukrainian; code, commits and these instructions stay Englis
 | Feature backlog: in progress / planned / ideas | `docs/ROADMAP.md` |
 | Menus / maps / local install | `docs/ukrainian-ui-131.md`, `docs/ukrainian-maps.md`, `docs/install-local.md` |
 | Text pack (upstream cache, hotkeys, FDF 1.31), targets, `run.py install` | `docs/decisions/0006-text-pack-sourcing.md`, `tools/textpack.py`, `tools/install_pack.py`, `data/targets/`, `docs/install/` |
+| Contracts: agreement → test map, how to extend, known gaps | `docs/contracts.md`, `tools/contracts.py`, `tests/test_contracts_*.py` |
 | Why/how the studio was split into modules | `docs/plans/modularize-studio.md` (done) |
 | Game path (`tools/gameconf.py`), cross-platform CLI (`tools/run.py`), Docker, UI hook | `docs/plans/game-path-ui.md` (UI done: `routes/gameroot.py`, `web/js/gameroot.js`), `docs/install-local.md` |
 
 ## Hard boundaries
 - Game folder (resolved by `tools/gameconf.py`: `WC3_GAME_ROOT` > `data/local/settings.json` > autodetect): only via `make install-voices` / `make install-text` / `make install` (dry run by default; `APPLY=1` only with the
-  owner's explicit permission this session) and the `game-change` procedure. Never touch `Data/` or `Mods/`; delete nothing.
+  owner's explicit permission this session) and the `game-change` procedure. Never touch `Data/` or `Mods/`; delete nothing we did not create (symlink materialization in `game-change` is restored on uninstall).
+- LAN play with players of any localization must keep working: localize client-side only (strings, FDF, fonts, captions, voice,
+  single-player campaign maps, text fields only). Never write to the game's `Maps/` or change its gameplay data/scripts (e.g. `*.slk`, `*func.txt`, `*.j`, `*.ai`) — ADR 0008.
 - Never commit game or proprietary audio, `reference*/`, `audio/`, `models/`, `game-files/`, `backups/`, `data/studio/`, `.env*`,
   `.venv`. No `git add -f`, no blind `git add -A`. Only FLAC voice packs in `voices/<author>/` are allowed (`make guard` enforces it).
 - Upstream text (warcraft-in-ua, no licence) and Blizzard text/fonts/FDF never go into git: cache is `data/local/cache/` (ADR 0006; `make guard`).
@@ -44,7 +50,7 @@ Talk to the owner in Ukrainian; code, commits and these instructions stay Englis
   No attribution lines (no «Co-Authored-By», no «Generated with»). Push only with `git push origin`; never force-push main.
 - Never edit `.claude/settings.json` and never propose changes to it (owner's rule). Automation goes through git hooks, CI, make targets.
 - Clone only your own voice. No actor voices, no local TTS «for a try» (see `docs/decisions/0003-*`).
-- AI voice (`tools/aistudio/`): references are ONLY the user's own takes under `audio/self-recorded/<catalog>/` (any own take, user's choice; default = approved) —
+- AI voice (`tools/aistudio/`): references are only the user's own takes under `audio/self-recorded/<catalog>/` (any own take, user's choice; default = approved) —
   never `reference*/` or actor audio (`refs.py`, tested); generation needs `ai_consent` («це мій власний голос»); every AI output is labelled «ШІ».
   Cloud engines: API keys only in `data/local/settings.json`/env (`make guard` blocks keys), explicit per-engine upload consent.
 - Licences: live recordings in voice packs CC BY 4.0; AI lines CC BY-NC 4.0 (`"ai": true, "license", "engine"` in manifest; engine metadata decides, unknown = NC) — ADR 0007.
@@ -53,7 +59,7 @@ Talk to the owner in Ukrainian; code, commits and these instructions stay Englis
 ## Workflow
 - Cross-platform (macOS/Windows/Linux/Docker): never hardcode a game path (use `gameconf`), no `/tmp`, `open`, `os.symlink` or `.venv/bin` assumptions
   outside `tools/run.py`/`opener.py`; open text files with `encoding="utf-8"`; every `make` target has a `python tools/run.py` equivalent.
-- New behaviour → test next to it (`tests/`). `fail_under` in `pyproject.toml` only goes up (CI ratchet; currently 95).
+- New behaviour → test next to it (`tests/`). `fail_under` in `pyproject.toml` only goes up (CI ratchet; current value in `pyproject.toml`).
 - Deferred or promised-for-later feature → add it to `docs/ROADMAP.md`; started → «У роботі»; merged → «Нещодавно зроблено».
 - End of a session that changes state: update `docs/STATUS.md` (≤ 40 lines; decisions section is not revisited without the owner).
 - Doc drift is tested (`tests/test_docs_sync.py`): new API route → server docstring + `tools/studio/README.md`; new make target → keep it real.
