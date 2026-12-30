@@ -106,6 +106,20 @@ def test_compare_map_counts_own_table(tmp_path, monkeypatch):
     assert r["ok"] == 1 and len(r["misses"]) == 1
 
 
+def test_compare_map_parses_comments_and_pairs_by_en_fingerprint(tmp_path):
+    """Блоки з `//`-коментарем між STRING n і `{` читаються; upstream перенумеровує id — зіставляємо за EN-текстом."""
+    import check_text_coverage as cov
+    en = ("STRING 1\r\n// Предмети: IC01 (Книга борід), Name (Назва)\r\n{\r\nBook of Beards\r\n}\r\n\r\n"
+          "STRING 2\r\n{\r\nStill English\r\n}\r\n")
+    ua = ("STRING 50\r\n// Предмети: IC01 (Книга борід), Name (Назва)\r\n{\r\nКнига борід\r\n}\r\n\r\n"
+          "STRING 51\r\n{\r\nStill English\r\n}\r\n")
+    r = cov.compare_map("ua.w3m", make_map(tmp_path, en, "en.w3m"), make_map(tmp_path, ua, "ua.w3m"))
+    assert r["en"] == 2 and r["ok"] == 1
+    assert [m[3] for m in r["misses"]] == ["Still English"]
+    assert r["misses"][0][0] == "STRING 2"          # id з EN-карти, а не з перенумерованої UA
+    assert cov.count_map_strings("ua.w3m", make_map(tmp_path, en, "en2.w3m")) == 2
+
+
 # ---------------------------------------------------------------- інтеграція зі зборкою
 def test_textpack_build_patches_campaign_map(tmp_path, monkeypatch):
     import textpack as tp
