@@ -190,24 +190,22 @@ def run_build(tmp_path, monkeypatch, target=None, ui_template="default"):
     return tp.build(target or tp.load_target("classic-1.31"), up, out=tmp_path / "out", ui_template=tpl)
 
 
-def test_textpack_build_adds_ui_files_and_redirects(tmp_path, monkeypatch):
-    t = {**tp.load_target("classic-1.31"), "campaign_map_redirect": True}
-    res = run_build(tmp_path, monkeypatch, target=t)
+def test_textpack_build_adds_ui_files_and_keeps_unrebuilt_paths(tmp_path, monkeypatch):
+    res = run_build(tmp_path, monkeypatch)
     roc = res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
     exp = res.files["UI/campaignstrings_exp.txt"].read_text(encoding="utf-8")
     mac = res.files["UI/machelpstrings.txt"].read_text(encoding="utf-8")
-    assert '"classic\\roc\\alpha01.w3m"' in roc and '"Campaign\\Alpha01.w3m"' not in roc
-    assert '"classic\\tft\\beta02.w3x"' in exp
+    # жодна зі синтетичних карт не в campaign_map_rebuild → шляхи лишаються Campaign\…
+    assert '"Campaign\\Alpha01.w3m"' in roc and "classic\\" not in roc
+    assert '"Campaign\\Frozen\\Beta02.w3x"' in exp
     assert "|Cffc5ff26ГОЛОВА|r" in mac and "- Рядок один." in mac and "|Cfffed312F9|r" in mac
     ui = res.stats["ui"]
-    assert len(ui["campaignstrings.txt"]["redirected"]) == 1 and ui["campaignstrings_exp.txt"]["values"] == 2
+    assert ui["campaignstrings.txt"]["redirected"] == [] and ui["campaignstrings_exp.txt"]["values"] == 2
     assert ui["machelpstrings.txt"]["lines"] == 2
 
 
-def test_textpack_build_switch_off_keeps_campaign_paths(tmp_path, monkeypatch):
-    # реальна ціль: вимкнено 2026-12-31 (1.31.1 не відкриває Reforged-карти upstream)
-    t = tp.load_target("classic-1.31")
-    assert t["campaign_map_redirect"] is False
+def test_textpack_build_empty_rebuild_list_keeps_campaign_paths(tmp_path, monkeypatch):
+    t = {**tp.load_target("classic-1.31"), "campaign_map_rebuild": []}
     res = run_build(tmp_path, monkeypatch, target=t)
     roc = res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
     exp = res.files["UI/campaignstrings_exp.txt"].read_text(encoding="utf-8")

@@ -255,16 +255,24 @@ def run(target_id: str, parts: list[str], *, apply: bool = False, full: bool = F
             cm = res.stats.get("campaign")
             if cm:
                 out(f"  кампанійні карти: власні переклади рядків — {cm['maps']} карт, {cm['strings']} рядків")
+            for rel, r in sorted(res.stats.get("campaign131", {}).items()):
+                bm = r["by_method"]
+                out(f"  карта 1.31 {rel}: EN-рядків {r['en_total']}, видимих {r['visible']}, перекладено {r['translated']} "
+                    f"(w3i {bm['w3i']}, функція j {bm['jfn']}, таблиця значень {bm['meaning']}, власний {bm['own']}); "
+                    f"замінено: {', '.join(r['overrides'])}; w3i v{r['w3i_version']}")
             for name, r in res.stats.get("fdf", {}).items():
                 out(f"  FDF 1.31 {name}: id {r['ids']}, перекладено {r['translated']}, лишились англійськими: "
                     f"немає в upstream {len(r['missing_in_upstream'])}, інші %-специфікатори {len(r['format_mismatch'])}")
             for name, r in res.stats.get("ui", {}).items():
                 if "missions" in r:
                     out(f"  UI 1.31 {name}: значень {r['values']} ({r['fields']} полів), зайвих у таблиці {len(r['unused'])}, "
-                        f"не збіглись поля {len(r['mismatch'])}; місій {r['missions']}: шляхи на наші карти "
-                        f"{len(r['redirected'])}, не переспрямовано {len(r['not_redirected'])}")
+                        f"не збіглись поля {len(r['mismatch'])}; місій {r['missions']}: переспрямовано на перебудовані карти "
+                        f"{len(r['redirected'])}, шлях як був {len(r['not_redirected'])}")
+                    for x in r["redirected"]:
+                        out(f"    переспрямовано {x['key']} → {x['to']}")
                     for x in r["not_redirected"]:
-                        out(f"    шлях як був {x['key']}: {x['path']} ({x['reason']})")
+                        if x["reason"] != "немає карти, перебудованої для 1.31":
+                            out(f"    шлях як був {x['key']}: {x['path']} ({x['reason']})")
                 else:
                     out(f"  UI 1.31 {name}: рядків перекладено {r['lines']}, зайвих у таблиці {len(r['unused'])}, "
                         f"не збіглись {len(r['mismatch'])}")

@@ -409,10 +409,12 @@ def parse_w3i(data):
 
 
 def patch_w3i(data, name=None, author=None, description=None, players=None):
-    """Rewrite the four leading strings; everything after is copied verbatim."""
+    """Rewrite the four leading strings; everything else (incl. the v27+ 16-byte block) is copied verbatim."""
     meta = parse_w3i(data)
     out = bytearray()
     out += struct.pack("<III", meta["version"], meta["saves"], meta["editor"])
+    if meta["version"] >= 27:
+        out += data[12:28]
     out += write_cstr(name if name is not None else meta["name"])
     out += write_cstr(author if author is not None else meta["author"])
     out += write_cstr(description if description is not None else meta["description"])
