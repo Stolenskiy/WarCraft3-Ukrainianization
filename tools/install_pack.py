@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python -I` не додає теку скрипта
+import campaign131  # noqa: E402
 import gameconf  # noqa: E402
 import install_voices as iv  # noqa: E402
 import textpack  # noqa: E402
@@ -27,14 +28,14 @@ import textpack  # noqa: E402
 PARTS = ("text", "voice")
 NS = "Backups/ua-text"
 # ADR 0008: гра в локальній мережі з гравцями будь-якої локалізації не має ламатися — лише клієнтські файли.
-# Карти поза одиночними кампаніями (classic/roc|tft), ігрові дані та скрипти синхронізуються між гравцями.
+# Карти поза одиночними кампаніями (classic/roc|tft, Campaign/[FrozenThrone/]), ігрові дані та скрипти синхронізуються між гравцями.
 LAN_FORBIDDEN = (
     (re.compile(r"^(maps|_retail_/maps)/", re.I), "карти в Maps/ хостяться в мережі"),
-    (re.compile(r"\.w3[mxn]$", re.I), "карта поза кампаніями classic/roc|tft"),
+    (re.compile(r"\.w3[mxn]$", re.I), "карта поза одиночними кампаніями"),
     (re.compile(r"\.slk$|func\.txt$|(^|/)ui/misc(data|game)\.txt$", re.I), "ігрові дані"),
     (re.compile(r"\.(j|ai)$|(^|/)scripts/", re.I), "ігрові скрипти"),
 )
-CAMPAIGN_MAP = re.compile(r"^classic/(roc|tft)/[^/]+\.w3[mx]$", re.I)
+CAMPAIGN_MAP = re.compile(r"^(classic/(roc|tft)|campaign(/frozenthrone)?)/[^/]+\.w3[mx]$", re.I)
 
 
 def lan_forbidden(rel: str) -> str | None:
@@ -78,9 +79,58 @@ def _load(root: Path) -> dict:
     return m
 
 
+def _put(src: Path, t: Path) -> None:
+    """Копія через сусідній тимчасовий файл + os.replace: обірваний запис не лишає в грі обрізаного файлу."""
+    part = t.with_name(t.name + ".ua-part")
+    try:
+        shutil.copy2(src, part)
+        os.replace(part, t)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def _save(root: Path, m: dict) -> None:
     (root / NS).mkdir(parents=True, exist_ok=True)
-    (root / NS / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
+    p = root / NS / "manifest.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def _is_ours(info: dict | None, sha: str) -> bool:
+    """Файл у грі — наш: такий, як у маніфесті, або попередня наша версія (`was` — запис, обірваний до заміни файлу)."""
+    return bool(info) and sha in (info["sha256"], info.get("was"))
+
+
+def _keep_original(bdir: Path, rel: str, t: Path) -> None:
+    """Чужий файл → originals/<rel>. Інший оригінал, що вже там лежить, не губимо: originals-old/<rel>.<sha8>."""
+    o = bdir / "originals" / rel
+    if o.is_file():
+        if iv.sha(o) == iv.sha(t):
+            return
+        old = bdir / "originals-old" / f"{rel}.{iv.sha(o)[:8]}"
+        old.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(o, old)
+    o.parent.mkdir(parents=True, exist_ok=True)
+    _put(t, o)
+
+
+def _roll_back(root: Path, undo: list, man: dict, old: dict) -> None:
+    for t, prev in reversed(undo):
+        if isinstance(prev, str):                 # був симлінк
+            t.unlink(missing_ok=True)
+            os.symlink(prev, t)
+        elif prev is not None:
+            _put(prev, t)
+        else:
+            t.unlink(missing_ok=True)
+    for lrel, i in man["materialized"].items():
+        if lrel not in old["materialized"]:
+            iv._unmaterialize(root, lrel, i, [])
+    if old["files"] or old["materialized"]:
+        _save(root, old)
+    else:
+        (root / NS / "manifest.json").unlink(missing_ok=True)
 
 
 def _case_fix(root: Path, rel: str) -> str:
@@ -134,7 +184,8 @@ def _changelog(root: Path, what: str, log: list[str], head: list[str]) -> None:
 
 
 def apply_text(root: Path, tree: dict[str, Path], meta: dict) -> dict:
-    """Все або нічого: помилка посеред запису відкочує зроблене цим запуском."""
+    """Все або нічого: помилка чи Ctrl-C посеред запису відкочує зроблене цим запуском. Маніфест пишеться ДО кожного
+    файлу, тож навіть після вбитого процесу наступний запуск відрізняє наші файли від чужих і не губить оригіналів."""
     pl = plan_text(root, tree)
     man = _load(root)
     old = json.loads(json.dumps(man))
@@ -145,41 +196,42 @@ def apply_text(root: Path, tree: dict[str, Path], meta: dict) -> dict:
     try:
         for m in pl["materialize"]:
             iv._materialize(root, m["rel"], man, log)
+            _save(root, man)
         for f in pl["files"]:
             rel, src, t = f["rel"], f["src"], root / f["rel"]
-            if f["status"] == "same" and rel in man["files"]:
+            info = man["files"].get(rel)
+            if f["status"] == "same" and info:
                 continue
-            backup = False
+            backup, was, kept = bool(info and info.get("backup")), None, False
             if t.is_symlink():
+                undo.append((t, os.readlink(t)))
                 t.unlink()
-            elif t.exists() and rel not in man["files"]:
-                (bdir / "originals" / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(t, bdir / "originals" / rel)
-                backup = True
             elif t.exists():
-                (bdir / "prev" / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(t, bdir / "prev" / rel)
-                undo.append((t, bdir / "prev" / rel))
-            t.parent.mkdir(parents=True, exist_ok=True)
-            if not t.exists():
+                was = iv.sha(t)
+                if _is_ours(info, was):
+                    keep = bdir / "prev" / rel
+                    keep.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(t, keep)
+                else:                             # чужий файл, зокрема новіший, який поклали поверх нашого
+                    _keep_original(bdir, rel, t)
+                    keep, was, backup, kept = bdir / "originals" / rel, None, True, True
+                undo.append((t, keep))
+            else:
                 undo.append((t, None))
-            shutil.copy2(src, t)
-            man["files"][rel] = {"sha256": iv.sha(t), "backup": backup or man["files"].get(rel, {}).get("backup", False)}
+            t.parent.mkdir(parents=True, exist_ok=True)
+            sha = iv.sha(src)
+            man["files"][rel] = {"sha256": sha, "backup": backup, **({"was": was} if was else {})}
+            _save(root, man)
+            _put(src, t)
             installed += 1
-            log.append(f"INSTALLED {rel} sha256={man['files'][rel]['sha256']}" + (" (original backed up)" if backup else ""))
-    except (OSError, iv.InstallError) as ex:
-        for t, prev in reversed(undo):
-            if prev is not None:
-                shutil.copy2(prev, t)
-            elif t.exists():
-                t.unlink()
-        for rel, i in man["files"].items():       # оригінали, які встигли забекапити, повертаємо
-            if rel not in old["files"] and i.get("backup") and (bdir / "originals" / rel).is_file():
-                shutil.copy2(bdir / "originals" / rel, root / rel)
-        for lrel, i in man["materialized"].items():
-            if lrel not in old["materialized"]:
-                iv._unmaterialize(root, lrel, i, [])
-        raise PackError(f"запис перервано ({ex}); зроблене цим запуском відкочено, гра як була") from ex
+            log.append(f"INSTALLED {rel} sha256={sha}" + (" (original backed up)" if kept else ""))
+    except BaseException as ex:                   # і KeyboardInterrupt
+        _roll_back(root, undo, man, old)
+        if isinstance(ex, (OSError, iv.InstallError)):
+            raise PackError(f"запис перервано ({ex}); зроблене цим запуском відкочено, гра як була") from ex
+        raise
+    for i in man["files"].values():
+        i.pop("was", None)
     man["source"] = meta
     _save(root, man)
     head = [f"SOURCE upstream {meta.get('repo', textpack.REPO)} commit={meta.get('commit')} variant={meta.get('variant')} "
@@ -195,7 +247,7 @@ def uninstall_text(root: Path) -> dict:
     log: list[str] = []
     for rel, info in sorted(man["files"].items()):
         t = root / rel
-        if t.is_file() and not t.is_symlink() and iv.sha(t) == info["sha256"]:
+        if t.is_file() and not t.is_symlink() and _is_ours(info, iv.sha(t)):
             t.unlink()
             if info.get("backup") and (bdir / "originals" / rel).is_file():
                 shutil.copy2(bdir / "originals" / rel, t)
@@ -255,24 +307,25 @@ def run(target_id: str, parts: list[str], *, apply: bool = False, full: bool = F
             cm = res.stats.get("campaign")
             if cm:
                 out(f"  кампанійні карти: власні переклади рядків — {cm['maps']} карт, {cm['strings']} рядків")
-            for rel, r in sorted(res.stats.get("campaign131", {}).items()):
-                bm = r["by_method"]
-                out(f"  карта 1.31 {rel}: EN-рядків {r['en_total']}, видимих {r['visible']}, перекладено {r['translated']} "
-                    f"(w3i {bm['w3i']}, функція j {bm['jfn']}, таблиця значень {bm['meaning']}, власний {bm['own']}); "
-                    f"замінено: {', '.join(r['overrides'])}; w3i v{r['w3i_version']}")
+            c131, total = res.stats.get("campaign131", {}), res.stats.get("campaign131_total", 0)
+            if len(c131) < total:
+                out(f"  УВАГА: українських місій зібрано {len(c131)} із {total}; решта лишиться англійською (причини нижче)")
+            elif target.get("campaign_map_rebuild") and not full:
+                out("  кампанії не входять у легкий варіант — додайте --full (або run.py install-all)")
+            if c131:
+                by = {k: sum(r["by_method"][k] for r in c131.values()) for k in campaign131.METHODS}
+                out(f"  місії 1.31 у Campaign/: карт {len(c131)}, рядків перекладено {sum(r['translated'] for r in c131.values())} "
+                    f"({', '.join(f'{k} {v}' for k, v in by.items())})")
+                for rel, r in sorted(c131.items()):
+                    for w in r["warnings"]:
+                        out(f"    УВАГА {rel}: {w}")
             for name, r in res.stats.get("fdf", {}).items():
                 out(f"  FDF 1.31 {name}: id {r['ids']}, перекладено {r['translated']}, лишились англійськими: "
                     f"немає в upstream {len(r['missing_in_upstream'])}, інші %-специфікатори {len(r['format_mismatch'])}")
             for name, r in res.stats.get("ui", {}).items():
                 if "missions" in r:
                     out(f"  UI 1.31 {name}: значень {r['values']} ({r['fields']} полів), зайвих у таблиці {len(r['unused'])}, "
-                        f"не збіглись поля {len(r['mismatch'])}; місій {r['missions']}: переспрямовано на перебудовані карти "
-                        f"{len(r['redirected'])}, шлях як був {len(r['not_redirected'])}")
-                    for x in r["redirected"]:
-                        out(f"    переспрямовано {x['key']} → {x['to']}")
-                    for x in r["not_redirected"]:
-                        if x["reason"] != "немає карти, перебудованої для 1.31":
-                            out(f"    шлях як був {x['key']}: {x['path']} ({x['reason']})")
+                        f"не збіглись поля {len(r['mismatch'])}; місій {r['missions']}")
                 else:
                     out(f"  UI 1.31 {name}: рядків перекладено {r['lines']}, зайвих у таблиці {len(r['unused'])}, "
                         f"не збіглись {len(r['mismatch'])}")

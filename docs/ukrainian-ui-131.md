@@ -115,17 +115,11 @@ rest of each line, comments, CRLF and BOM stay byte-identical to the template.
 | `UI/campaignstrings_exp.txt` | same for The Frozen Throne campaigns | TFT |
 | `UI/machelpstrings.txt` | macOS in-game help (menu/game commands) | both |
 
-Map paths (U3b): the third field of every `MissionN` is rewritten from
-`Campaign\…w3m|x` to `classic\roc\<file>.w3m` / `classic\tft\<file>.w3x`
-(the file name keeps the case of the built pack), but only for maps rebuilt
-for 1.31 by `tools/campaign131.py` (target list `campaign_map_rebuild`, now
-`["prologue01.w3m"]`); every other mission keeps `Campaign\…` (the game's EN
-map). The upstream maps are saved by Reforged and use natives 1.31 lacks
-(❓ never tested in game unmodified: the 2026-12-31 empty error dialog came from
-archives broken by our own `rebuild_map`, see `docs/gotchas.md`), so they are never pointed
-at (U3b/U3c in `docs/plans/full-translation.md`). TFT Undead `Mission13`
-points at a `.mdl` cinematic, not a map, and always stays. No file is added to
-`Campaign/`; `Maps/` is untouched (ADR 0008 — only client-side `UI/*.txt`).
+Map paths: the third field of `MissionN` stays as in the EN template (`Campaign\…`). The Ukrainian maps lie at the same
+paths: `tools/campaign131.py` builds each campaign map from the game's own EN 1.31 map (or the repack's fixed one in
+`Campaign/`) plus a Ukrainian `war3map.wts`, installed into `Campaign/` and `Campaign/FrozenThrone/` (ADR 0008). Map scripts
+open the next mission by the same `Campaign\…` path, so the campaign stays Ukrainian from mission to mission. Credits maps
+are not installed: the game opens its originals. `Maps/` is untouched.
 
 Kept in the contracts baseline on purpose: `Background` and `AmbientSound`
 values are ids of `war3skins.txt` / `AmbienceSounds.slk`, and in

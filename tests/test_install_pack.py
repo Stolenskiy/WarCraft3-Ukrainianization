@@ -164,7 +164,8 @@ def test_cli_main_and_run_py_wiring(world, monkeypatch):
 
 @pytest.mark.parametrize("rel,ok", [
     ("Units/HumanUnitStrings.txt", True), ("UI/framedef/globalstrings.fdf", True), ("movies/captions/intro.srt", True),
-    ("classic/roc/human01.w3m", True), ("classic/tft/orcx01.w3x", True), ("fonts/frizqt__.ttf", True),
+    ("classic/roc/human01.w3m", True), ("Campaign/orc05.w3m", True), ("Campaign/FrozenThrone/orcx01.w3x", True),
+    ("Campaign/other/x.w3x", False), ("Campaign/x.w3n", False), ("Campaign/x.j", False), ("classic/tft/orcx01.w3x", True), ("fonts/frizqt__.ttf", True),
     ("Maps/FrozenThrone/(2)amazonia.w3x", False), ("maps/(4)lostemple.w3m", False), ("custom/(2)x.w3x", False),
     ("Units/UnitBalance.slk", False), ("Units/HumanUnitFunc.txt", False), ("UI/MiscData.txt", False),
     ("Scripts/common.j", False), ("Scripts/blizzard.j", False), ("common.ai", False),
@@ -195,3 +196,73 @@ def test_write_check_follows_symlinks_and_adr_0008(tmp_path):
     for rel in ("Units/orc/peon/x.wav", "Data/x", "Maps/FrozenThrone/a.w3x", "maps/b.w3m", "custom/c.w3x",
                 "classic/roc/x.w3n", "Units/UnitBalance.slk", "UI/MiscData.txt", "Scripts/common.j", "../outside.txt"):
         assert ip.write_check(rel, game).startswith("STOP"), rel
+
+
+# ---------------------------------------------------------------- оригінали не губляться
+MAP = "Campaign/orc05.w3m"
+
+
+@pytest.fixture
+def repack(tmp_path):
+    game, src = tmp_path / "g", tmp_path / "src"
+    (game / "Campaign").mkdir(parents=True)
+    src.mkdir()
+    (game / MAP).write_bytes(b"REPACK")
+    for v in ("v1", "v2"):
+        (src / v).write_bytes(v.encode())
+    return game, src
+
+
+class Killed(BaseException):
+    pass
+
+
+def _kill(monkeypatch, where: str):
+    """«Вбитий процес»: відкат не виконується, на диску лишається стан до/після заміни файлу."""
+    real = ip._put
+
+    def put(src, t):
+        if "Backups" in t.parts:
+            return real(src, t)
+        if where == "after":
+            real(src, t)
+        raise Killed
+    monkeypatch.setattr(ip, "_put", put)
+    monkeypatch.setattr(ip, "_roll_back", lambda *a: None)
+
+
+@pytest.mark.parametrize("where", ["before", "after"])
+@pytest.mark.parametrize("had_v1", [False, True])
+def test_killed_install_never_loses_the_original(repack, where, had_v1):
+    game, src = repack
+    if had_v1:
+        ip.apply_text(game, {MAP: src / "v1"}, {})
+    with pytest.MonkeyPatch.context() as mp:
+        _kill(mp, where)
+        with pytest.raises(Killed):
+            ip.apply_text(game, {MAP: src / "v2"}, {})
+    ip.apply_text(game, {MAP: src / "v2"}, {})
+    assert (game / MAP).read_bytes() == b"v2" and (game / "Backups/ua-text/originals" / MAP).read_bytes() == b"REPACK"
+    ip.uninstall_text(game)
+    assert (game / MAP).read_bytes() == b"REPACK"
+
+
+def test_ctrl_c_rolls_back(repack, monkeypatch):
+    game, src = repack
+    real = ip._put
+    monkeypatch.setattr(ip, "_put", lambda s, t: (real(s, t), (_ for _ in ()).throw(KeyboardInterrupt()))[0] if s.name == "v1" else real(s, t))
+    with pytest.raises(KeyboardInterrupt):
+        ip.apply_text(game, {MAP: src / "v1", "Campaign/a.w3m": src / "v2"}, {})
+    assert snapshot(game) == {MAP: b"REPACK"} and not (game / "Backups/ua-text/manifest.json").exists()
+
+
+def test_newer_foreign_file_over_ours_becomes_the_original(repack):
+    game, src = repack
+    ip.apply_text(game, {MAP: src / "v1"}, {})
+    (game / MAP).write_bytes(b"REPACK 2")                    # лаунчер «repair» поклав свою новішу карту
+    for _ in range(2):
+        ip.apply_text(game, {MAP: src / "v1"}, {})
+    olds = list((game / "Backups/ua-text/originals-old/Campaign").iterdir())
+    assert [p.read_bytes() for p in olds] == [b"REPACK"]     # попередній оригінал теж цілий
+    ip.uninstall_text(game)
+    assert (game / MAP).read_bytes() == b"REPACK 2"

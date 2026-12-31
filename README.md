@@ -27,12 +27,24 @@ Warcraft III Classic (а згодом — кампанійних місій), п
 | Reforged 1.32+ / 2.x / 3.x | EXPERIMENTAL, не перевірено | EXPERIMENTAL, не перевірено | [docs/install/reforged.md](docs/install/reforged.md) |
 | Класичні 1.26–1.29 (MPQ) | EXPERIMENTAL, не перевірено | EXPERIMENTAL, не перевірено | [docs/install/legacy.md](docs/install/legacy.md) |
 
-Три шляхи (приклад для Classic 1.31; `--target reforged|legacy` для інших; без `--apply` — лише план):
+**Найпростіше — усе однією командою** (Classic 1.31: меню, підказки, усі місії RoC і TFT, голоси). Потрібні [git](https://git-scm.com), Python 3 і [uv](https://docs.astral.sh/uv/)
+(або Python 3.11); для голосів ще `ffmpeg`. macOS: `brew install git uv ffmpeg`; Windows: `winget install Git.Git Python.Python.3.11 Gyan.FFmpeg`.
+
+```
+git clone https://github.com/Stolenskiy/WarCraft3-Ukrainianization.git
+cd WarCraft3-Ukrainianization
+python3 tools/run.py install-all
+```
+
+На Windows — `python` замість `python3`. Команда сама знаходить гру (інакше `--game "<тека гри>"`), завантажує переклад (~1 ГБ, один раз), показує план і питає
+дозволу перед записом. Прибрати: `python3 tools/run.py uninstall`. Перевірено на macOS; на справжній Windows ще ні.
+
+Окремі частини (приклад для Classic 1.31; `--target reforged|legacy` для інших; без `--apply` — лише план):
 - **лише текст:** `python tools/run.py install --target classic-1.31 --parts text --apply` (`make install-text APPLY=1`);
 - **лише голос:** `python tools/run.py install --target classic-1.31 --parts voice --apply` (`make install-voices APPLY=1`);
 - **усе разом:** `python tools/run.py install --target classic-1.31 --parts text,voice --apply` (`make install APPLY=1`).
 
-Текст завантажується з [warcraft-in-ua](https://github.com/warcraft-in-ua/WarCraft3-Reforged-Ukrainian) (найновіша версія; `--ref` фіксує, `--full` додає кампанії)
+Текст завантажується з [warcraft-in-ua](https://github.com/warcraft-in-ua/WarCraft3-Reforged-Ukrainian) (найновіша версія; `--ref` фіксує, `--full` додає кампанії, без нього місії лишаються англійськими)
 у локальний кеш: у цьому репозиторії чужих файлів немає ([ADR 0006](docs/decisions/0006-text-pack-sourcing.md)). Відкат: `python tools/run.py uninstall --target … --parts text,voice`.
 
 ## Платформи

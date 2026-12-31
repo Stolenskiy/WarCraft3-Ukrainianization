@@ -65,6 +65,6 @@ def test_lan_install_is_client_side_only():
     _require_data()
     paths = c.installed_paths()
     assert len(paths) > 100, f"enumeration looks incomplete: {len(paths)} paths"
-    assert any(p.startswith("classic/roc/") for p in paths) and any(p.startswith("classic/tft/") for p in paths)
+    assert "Campaign/orc05.w3m" in paths and "Campaign/FrozenThrone/orcx01.w3x" in paths and not any(p.startswith("classic/") for p in paths)
     bad = c.lan_findings(paths)
     assert not bad, f"paths forbidden by ADR 0008 in the classic-1.31 install: {[f.key for f in bad[:20]]}"

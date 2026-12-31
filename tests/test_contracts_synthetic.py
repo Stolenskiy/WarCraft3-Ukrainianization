@@ -148,13 +148,14 @@ def test_finding_key_is_stable_and_id_only():
     "Units/orcunitstrings.txt", "Units/orc/peon/peonyes1.wav", "UI/tipstrings.txt",
     "UI/framedef/globalstrings.fdf", "UI/campaigninfoclassic.txt", "doodads/doodadskinstrings.txt",
     "fonts/frizqt__.ttf", "movies/captions/introx.srt", "classic/roc/human01.w3m", "classic/tft/humanx01.w3x",
+    "Campaign/human01.w3m", "Campaign/FrozenThrone/humanx01.w3x",
 ])
 def test_client_side_paths_are_allowed(rel):
     assert c.lan_findings([rel]) == []
 
 
 @pytest.mark.parametrize("rel", [
-    "Maps/custom.w3x", "_retail_/Maps/custom.w3x", "classic/roc/sub/human01.w3m", "classic/maps/x.w3m",
+    "Maps/custom.w3x", "_retail_/Maps/custom.w3x", "classic/roc/sub/human01.w3m", "classic/maps/x.w3m", "Campaign/sub/x.w3m",
     "war3map.w3x", "Units/foo.slk", "Units/foo_func.txt", "UI/MiscData.txt", "UI/MiscGame.txt",
     "Units/x.j", "Units/x.ai", "Scripts/main.txt", "maps/melee/x.w3x",
 ])

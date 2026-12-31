@@ -8,10 +8,8 @@
 полів і решта полів — без змін); решта рядків (коментарі, порожні, BOM, CRLF/LF, останній рядок без
 переводу рядка) — байт у байт із шаблону.
 
-Переспрямування карт (U3b/U3c; ключ цілі `campaign_map_rebuild`): у MissionN третє поле
-`Campaign\\...w3m|x` стає `classic\\roc|tft\\<файл>` — ЛИШЕ для карт, перебудованих для 1.31
-(tools/campaign131.py; `maps` = саме вони); решта місій лишається на `Campaign\\…` (EN-карти з CASC),
-звіт `not_redirected`. Шляхи рушія у таблицю не потрапляють.
+Шляхи місій (третє поле MissionN) — як у шаблоні: українські карти лягають у ту саму `Campaign/…`
+(tools/campaign131.py), бо скрипти карт відкривають наступну місію саме за цими шляхами.
 """
 from __future__ import annotations
 
@@ -25,7 +23,6 @@ TABLE_PATH = ROOT / "data/ui-translations/ui131.json"
 SECTION_RE = re.compile(r"^\[([^\]]+)\]")
 KEY_RE = re.compile(r"^(\s*)([A-Za-z0-9_]+)=(.*)$")
 MISSION_RE = re.compile(r"^Mission\d+$")
-MAP_EXT = (".w3m", ".w3x")
 
 
 def load() -> dict:
@@ -51,11 +48,6 @@ def split_fields(v: str) -> list[str]:
     return out
 
 
-def unquote(s: str) -> str:
-    s = s.strip()
-    return s[1:-1] if len(s) >= 2 and s[0] == s[-1] == '"' else s
-
-
 def _lines(text: str) -> list[str]:
     """Рядки з кінцями (лише \\n; \\r лишається в кінці рядка) — байти шаблону не змінюються."""
     return re.findall(r"[^\n]*\n|[^\n]+$", text)
@@ -72,15 +64,10 @@ def _write(path: Path, text: str, bom: bool) -> None:
     path.write_bytes((b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8"))
 
 
-def build_campaign(template: Path, table: dict[str, dict[str, list[str]]], out: Path,
-                   maps: dict[str, str] | None = None, redirect: bool = False) -> dict:
-    """campaignstrings(_exp).txt: шаблон EN + таблиця {секція: {ключ: [поле, …]}}.
-    maps — {ім'я файлу в нижньому регістрі: шлях у грі `classic\\roc|tft\\<файл>`} для карт, перебудованих
-    для 1.31; redirect=False → шляхи як у шаблоні."""
+def build_campaign(template: Path, table: dict[str, dict[str, list[str]]], out: Path) -> dict:
+    """campaignstrings(_exp).txt: шаблон EN + таблиця {секція: {ключ: [поле, …]}}."""
     text, bom = _read(template)
-    maps = maps or {}
-    st = {"values": 0, "fields": 0, "unused": [], "mismatch": [], "missions": 0,
-          "redirected": [], "not_redirected": []}
+    st = {"values": 0, "fields": 0, "unused": [], "mismatch": [], "missions": 0}
     used, sec, lines = set(), None, []
     for line in _lines(text):
         body = line.rstrip("\r\n")
@@ -102,16 +89,6 @@ def build_campaign(template: Path, table: dict[str, dict[str, list[str]]], out: 
                     st["fields"] += len(row)
             if MISSION_RE.match(key) and len(fields) >= 3:
                 st["missions"] += 1
-                path = unquote(fields[2])
-                if path.lower().endswith(MAP_EXT):
-                    rel = maps.get(path.replace("\\", "/").rsplit("/", 1)[-1].lower())
-                    if redirect and rel:
-                        fields[2] = f'"{rel}"'
-                        st["redirected"].append({"key": f"[{sec}] {key}", "to": rel})
-                    elif redirect:
-                        st["not_redirected"].append({"key": f"[{sec}] {key}", "path": path, "reason": "немає карти, перебудованої для 1.31"})
-                elif redirect:
-                    st["not_redirected"].append({"key": f"[{sec}] {key}", "path": path, "reason": "не карта (кінцева сцена)"})
             body = f"{body[:km.start(3)]}{','.join(fields)}"
         lines.append(body + end)
     st["unused"] = [f"[{s}] {k}" for s, ks in table.items() for k in ks if (s, k) not in used]

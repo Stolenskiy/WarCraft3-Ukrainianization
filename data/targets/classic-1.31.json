@@ -6,12 +6,13 @@
   "hotkey_markers": true,
   "fdf": "131",
   "ui_strings": "131",
-  "campaign_map_rebuild": ["prologue01.w3m"],
+  "campaign_map_rebuild": true,
+  "tested_ref": "8793b3aab58bc49409dafa531ef36501392a68e1",
   "fonts": "own",
   "font_files": ["frizqt__.ttf", "dfheimd.ttf", "dffn_b31.ttf"],
   "exclude": [],
   "full_dirs": ["classic", "movies"],
   "voice": "supported",
   "local_files": {"windows": "HKCU\\Software\\Blizzard Entertainment\\Warcraft III : Allow Local Files = 1 (DWORD)", "macos": "defaults write com.blizzard.WarcraftIII \"Allow Local Files\" -int 1"},
-  "notes": "RoC і TFT — один клієнт і один набір файлів. Вільні файли в корені гри. Перевірено читанням на репаку 1.31.1.12173. campaign_map_rebuild — імена карт, які tools/campaign131.py перебудовує з EN-оригіналу 1.31 (лише їхні MissionN переспрямовуються на classic/; решта місій — Campaign\\… з CASC)."
+  "notes": "RoC і TFT — один клієнт і один набір файлів. Вільні файли в корені гри. Перевірено читанням на репаку 1.31.1.12173. campaign_map_rebuild: місії — EN-карти самої гри з українським war3map.wts (tools/campaign131.py) у Campaign/; титри й classic/ не ставляться."
 }

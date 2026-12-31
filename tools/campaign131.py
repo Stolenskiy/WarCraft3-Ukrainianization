@@ -2,7 +2,7 @@
 """Перебудова кампанійної карти Classic 1.31: EN-оригінал гри + український war3map.wts (лише stdlib).
 
 Upstream-карти (warcraft-in-ua) перезбережені Reforged (w3i v31, editor 6109, у war3map.j нативи, яких у 1.31 немає;
-❓ чи відкриє їх 1.31.1 без змін, у грі не перевірено). Тут беремо власну 1.31 EN-карту гри
+чи відкриє їх 1.31.1 без змін, не з'ясовано). Тут беремо власну 1.31 EN-карту гри
 (контейнер, рельєф, об'єкти, скрипт — без змін: LAN-сумісність, ADR 0008) і міняємо лише тексти:
 war3map.wts та, де поле w3i літеральне (не TRIGSTR), war3map.w3i через wc3map.patch_w3i.
 
@@ -12,12 +12,17 @@ war3map.wts та, де поле w3i літеральне (не TRIGSTR), war3map
      i-те посилання EN → i-те UA;
   3. таблиця значень `data/campaign-131/pairs.json` {карта: {EN wts id: UA wts id}} — числові id, обрані
      читанням обох текстів (у git лише id, ADR 0005/0006);
-  4. власний переклад `campaign_translations.STRINGS[карта][text_key(EN-текст)]` — коли пари немає або
-     upstream лишив рядок англійською; виправлення якості вже українського рядка — ключ відбиток того тексту.
+  4. той самий STRING id: редактор не перенумеровує рядків, які не чіпали. Запобіжник: якщо в карті хоч одна
+     пара з кроків 1–2 суперечить цьому (інший id І інший текст), крок для карти вимикається з попередженням;
+     окрему пару відкидаємо, якщо різняться файл озвучки в мітці, кількість рядків або числа;
+  5. власний переклад `campaign_translations.STRINGS[карта][text_key(EN-текст)]` — головніший за upstream;
+     виправити вже український рядок можна й за відбитком того тексту (плюс точкові `WORD_FIXES`);
+  6. двійник: той самий EN-текст уже перекладено в цій карті під іншим id.
+Клавіша: EN виділяє літеру в назві (|cffffcc00B|r…), upstream її губить — дописуємо ` (|cffffcc00B|r)`.
 
-Поза показом гравцю (лишаються як є): KEEP_EN, PLACEHOLDERS, не-текст (лише цифри/знаки) і рядки з мітками
+Поза показом гравцю (лишаються як є): KEEP_EN, PLACEHOLDERS, не-текст (цифри/знаки, одна літера-клавіша) і рядки з мітками
 редактора (EditorSuffix, Hotkey). Якщо видимий рядок лишився англійським, build_map падає: карта не
-перебудовується й не переспрямовується (краще EN-карта гри, ніж напівперекладена).
+перебудовується й не ставиться (краще EN-карта гри, ніж напівперекладена).
 
 CLI:  python -I tools/campaign131.py MAP [--en EN.w3m] [--ua UA.w3m] [--out OUT.w3m]
       MAP — ім'я файлу карти (prologue01.w3m); без --en/--ua бере з gitignored кешів (own-en, upstream full).
@@ -28,7 +33,9 @@ import argparse
 import json
 import os
 import re
+import struct
 import sys
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -46,10 +53,23 @@ TS_RE = re.compile(r"TRIGSTR_(\d+)")
 WTS_HDR = re.compile(r"^[ \t]*STRING[ \t]+(\d+)[ \t]*(?:\r?\n)?", re.M)
 CYR = re.compile(r"[А-Яа-яЇїІіЄєҐґ]")
 LAT = re.compile(r"[A-Za-z]")
+METHODS = ("w3i", "jfn", "meaning", "id", "own", "dup")
+HOTKEY_MARK = re.compile(r"\|cffffcc00([A-Za-z])[A-Za-z]?\|r", re.I)
 
 
 class Campaign131Error(Exception):
     pass
+
+
+BAD_MAP = (KeyError, ValueError, IndexError, OSError, struct.error, zlib.error)      # чим падає розбір нечитної карти
+
+
+def is_english(path) -> bool:
+    """Карта читається, і в її war3map.wts немає кирилиці (тобто це оригінал, а не вже перекладена карта)."""
+    try:
+        return not CYR.search(wc3map.MapArchive(str(path)).read_file("war3map.wts").decode("utf-8-sig", "replace"))
+    except BAD_MAP:
+        return False
 
 
 # ------------------------------------------------------------------ war3map.wts
@@ -160,14 +180,54 @@ def _positional(en: MapData, ua: MapData) -> tuple[dict[int, tuple[int, str]], l
     return out, warn
 
 
+def _same_id_safe(en: MapData, ua: MapData, pos: dict[int, tuple[int, str]]) -> list[int]:
+    """EN id, чия позиційна пара має інший id І інший текст, ніж рядок UA з тим самим id (порожньо = id можна вірити)."""
+    return [e for e, (u, _m) in pos.items() if e != u and e in en.wts and e in ua.wts and u in ua.wts
+            and ct.text_key(ua.wts[e][0]) != ct.text_key(ua.wts[u][0])]
+
+
+def _sound(label: str) -> str:
+    m = re.search(r"([^\\/]+)\.(?:mp3|wav|flac|ogg)$", label.strip(), re.I)
+    return m.group(1).lower() if m else ""
+
+
+def _same_string(en: tuple[str, str], ua: tuple[str, str]) -> bool:
+    """Чи схожі рядки з однаковим id на той самий: файл озвучки, кількість рядків, числа."""
+    a, b = _sound(en[1]), _sound(ua[1])
+    if a and b and a != b:
+        return False
+    if _english_left(ua[0]):
+        return True                              # текст усе одно не візьмемо
+    def shape(v: str):
+        return len(v.strip().splitlines()), sorted(re.findall(r"\d+", re.sub(r"\|c[0-9a-f]{8}", "", v, flags=re.I)))
+    return shape(en[0]) == shape(ua[0])
+
+
+def _with_hotkey(en_text: str, text: str) -> str:
+    """Повертає літеру клавіші, яку EN-підказка виділяє рівно раз, а переклад не показує."""
+    marks = HOTKEY_MARK.findall(en_text)
+    if len(marks) != 1 or "|cffffcc00" in text.lower():
+        return text
+    return f"{text.rstrip()} (|cffffcc00{marks[0].upper()}|r)"
+
+
 def pair_strings(name: str, en: MapData, ua: MapData, table: dict[int, int] | None = None) -> dict:
     """Зіставляє кожен EN-рядок wts з українським текстом. Повертає тексти, мітки, методи й звіт."""
     table = load_pairs().get(name, {}) if table is None else table
+    in_script = {i for ids in en.j_refs.values() for i in ids}
+    own_table = ct.STRINGS.get(name, {})
     pos, warn = _positional(en, ua)
     pairs: dict[int, tuple[int, str]] = dict(pos)
     for e, u in table.items():
         pairs.setdefault(e, (u, "meaning"))
-    own_table = ct.STRINGS.get(name, {})
+    clash = _same_id_safe(en, ua, pos)
+    if clash:
+        warn.append(f"id: зіставлення за однаковим id вимкнено — суперечать позиційні пари {clash[:10]}")
+    else:
+        for e in en.wts:
+            if e in ua.wts and (_same_string(en.wts[e], ua.wts[e]) or ct.text_key(ua.wts[e][0]) in own_table):
+                pairs.setdefault(e, (e, "id"))
+    word_fixes = ct.WORD_FIXES.get(name, [])
 
     texts: dict[int, str] = {}
     labels: dict[int, str] = {}
@@ -182,9 +242,9 @@ def pair_strings(name: str, en: MapData, ua: MapData, table: dict[int, int] | No
             excluded["keep_en"].append(sid)
         elif raw.strip() in ct.PLACEHOLDERS:
             excluded["placeholder"].append(sid)
-        elif not _has_letters(raw):
+        elif not _has_letters(raw) or len(raw.strip()) == 1:
             excluded["non_text"].append(sid)
-        elif label in SKIP_LABELS:
+        elif label in SKIP_LABELS and sid not in in_script:      # «Hotkey» буває й на репліці зі скрипта
             excluded["editor"].append(sid)
             if sid in pairs and pairs[sid][0] in ua.wts:
                 text = ua.wts[pairs[sid][0]][0]
@@ -197,12 +257,13 @@ def pair_strings(name: str, en: MapData, ua: MapData, table: dict[int, int] | No
             fix = own_table.get(ct.text_key(cand)) if cand is not None else None   # якісна правка upstream-рядка
             if fix is not None and fix != cand:
                 cand, method = fix, "own"
-            if cand is None or _english_left(cand):
-                own = own_table.get(ct.text_key(raw))                              # наш переклад замість EN
-                if own is not None and own != cand:
-                    cand, method = own, "own"
+            for a, b in word_fixes if cand is not None else ():
+                cand = cand.replace(a, b)
+            own = own_table.get(ct.text_key(raw))                                  # наш переклад головніший за upstream
+            if own is not None and own != cand:
+                cand, method = own, "own"
             if cand is not None and not _english_left(cand):
-                text, methods[sid] = cand, method
+                text, methods[sid] = _with_hotkey(raw, cand), method
             else:
                 if cand is None:
                     why = "немає пари в upstream і власного перекладу"
@@ -212,9 +273,16 @@ def pair_strings(name: str, en: MapData, ua: MapData, table: dict[int, int] | No
                 left_en.append({"id": sid, "reason": why, "text": text})
         texts[sid] = text
 
+    done = {ct.text_key(en.wts[s][0]): texts[s] for s in reversed(list(methods))}   # перший перекладений двійник
+    for x in list(left_en):
+        twin = done.get(ct.text_key(en.wts[x["id"]][0]))
+        if twin is not None:
+            texts[x["id"]], methods[x["id"]] = twin, "dup"
+            left_en.remove(x)
+
     w3i_changes, w3i_left = _w3i_literals(name, en.w3i_fields, ua.w3i_fields)
     left_en += w3i_left
-    by_method = {m: sum(1 for v in methods.values() if v == m) for m in ("w3i", "jfn", "meaning", "own")}
+    by_method = {m: sum(1 for v in methods.values() if v == m) for m in METHODS}
     missing = sorted(en.refs - set(en.wts))
     return {
         "map": name, "texts": texts, "labels": labels, "methods": methods, "w3i_changes": w3i_changes,
@@ -252,7 +320,10 @@ def build_map(en_path, ua_path, out_path) -> dict:
     Кидає Campaign131Error, якщо лишився видимий EN-рядок або не знайдено EN-посилання в wts."""
     en_path, ua_path, out_path = Path(en_path), Path(ua_path), Path(out_path)
     name = en_path.name.lower()
-    en, ua = read_map(en_path), read_map(ua_path)
+    try:
+        en, ua = read_map(en_path), read_map(ua_path)
+    except BAD_MAP as ex:
+        raise Campaign131Error(f"{name}: карта не читається ({type(ex).__name__}: {ex})") from ex
     rep = pair_strings(name, en, ua)
     if rep["missing_refs"]:
         raise Campaign131Error(f"{name}: у wts немає EN-рядків для посилань {rep['missing_refs'][:20]}")
@@ -264,7 +335,10 @@ def build_map(en_path, ua_path, out_path) -> dict:
     overrides: dict[str, bytes] = {"war3map.wts": write_wts(rep["texts"], rep["labels"])}
     if rep["w3i_changes"]:
         overrides["war3map.w3i"] = wc3map.patch_w3i(en.w3i_raw, **rep["w3i_changes"])
-    data, _kept = wc3map.rebuild_map(str(en_path), overrides)
+    try:
+        data, _kept = wc3map.rebuild_map(str(en_path), overrides)
+    except BAD_MAP as ex:
+        raise Campaign131Error(f"{name}: архів не перепаковується ({type(ex).__name__}: {ex})") from ex
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_bytes(data)
     summary = {k: rep[k] for k in ("map", "en_total", "visible", "translated", "by_method", "left_en", "excluded",
@@ -299,7 +373,7 @@ def format_report(rep: dict) -> str:
     ex = rep["excluded"]
     lines = [f"{rep['map']}: EN-рядків {rep['en_total']}, видимих {rep['visible']}, перекладено {rep['translated']}",
              f"  зіставлено: w3i {bm['w3i']}, функція j {bm['jfn']}, таблиця значень {bm['meaning']}, "
-             f"власний переклад {bm['own']}",
+             f"однаковий id {bm['id']}, власний переклад {bm['own']}, двійник {bm['dup']}",
              f"  поза показом: KEEP_EN {ex['keep_en']}, плейсхолдери {ex['placeholder']}, не-текст {ex['non_text']}, "
              f"мітки редактора {ex['editor']}",
              f"  перебудовано: {', '.join(rep['overrides'])}; w3i v{rep['w3i_version']}; видимих EN лишилось {len(rep['left_en'])}",

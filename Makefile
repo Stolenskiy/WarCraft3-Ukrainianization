@@ -2,12 +2,12 @@ PY := .venv/bin/python -I
 PYTHON311 ?= python3.11
 CORE_TESTS_A := tests/test_studio_core.py tests/test_eq.py tests/test_install_voices.py tests/test_docs_sync.py
 CORE_TESTS_B := tests/test_studio_proc.py tests/test_ai_autofit.py tests/test_character.py
-CORE_TESTS_C := tests/test_gameconf.py tests/test_windows.py tests/test_run.py tests/test_textpack.py tests/test_text_overrides.py tests/test_repack_merge.py tests/test_install_pack.py tests/test_campaign131.py tests/test_wc3map.py tests/test_aistudio.py tests/test_contracts_synthetic.py tests/test_ui_strings.py
+CORE_TESTS_C := tests/test_gameconf.py tests/test_windows.py tests/test_run.py tests/test_textpack.py tests/test_text_overrides.py tests/test_repack_merge.py tests/test_install_pack.py tests/test_campaign131.py tests/test_wc3map.py tests/test_install_all.py tests/test_aistudio.py tests/test_contracts_synthetic.py tests/test_ui_strings.py
 CORE_TESTS_D := tests/test_voices.py tests/test_guard_no_audio.py tests/test_doctor.py tests/test_game_root_api.py tests/test_module_maps.py tests/test_docs_index.py
 RUN := $(PY) tools/run.py
 
 .PHONY: studio test test-core lint guard check check-voices contracts verify doctor hooks publish-voice refs \
-        setup setup-dev setup-refs install-voices install-text install transcripts-local transcribe uninstall-voices ai-voice ai-setup ai-status docker game-root
+        setup setup-dev setup-refs install-voices install-text install install-all transcripts-local transcribe uninstall-voices ai-voice ai-setup ai-status docker game-root
 
 verify:      ## «перевір мою зміну» (≤ 20 с, без Chrome): lint + guard + check-voices + test-core
 	$(MAKE) --no-print-directory lint guard check-voices test-core
@@ -72,6 +72,9 @@ install-text:   ## український ТЕКСТ → гра (TARGET=classic-
 
 install:        ## текст + голос разом (ті самі змінні: TARGET, FULL, REF, APPLY)
 	$(RUN) install --target $(or $(TARGET),classic-1.31) --parts text,voice $(if $(FULL),--full,) $(if $(REF),--ref $(REF),) $(if $(APPLY),--apply,)
+
+install-all:    ## для гравця: уся локалізація Classic 1.31 однією командою (GAME=/шлях, YES=1 — без питання)
+	$(RUN) install-all $(if $(GAME),--game "$(GAME)",) $(if $(YES),--yes,)
 
 publish-voice: ## власні обрані дублі (game-files/) → voices/<AUTHOR>/ (FLAC); потрібні AUTHOR=<нік> CONSENT=1 (це мій голос, CC BY 4.0)
 	$(RUN) publish-voice --author "$(AUTHOR)" $(if $(CONSENT),--consent,)

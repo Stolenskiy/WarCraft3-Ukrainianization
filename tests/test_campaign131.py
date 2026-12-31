@@ -1,5 +1,5 @@
 """tools/campaign131.py: зіставлення рядків (w3i за позицією, функція j, таблиця значень, власний переклад),
-перебудова карти на синтетичних фікстурах, хук textpack.build і переспрямування лише перебудованих карт."""
+перебудова карти на синтетичних фікстурах, хук textpack.build: карти 1.31 лягають у Campaign/."""
 import struct
 from pathlib import Path
 
@@ -147,7 +147,7 @@ def test_meaning_table_and_own_translation_and_exclusions(tmp_path, own):
     assert rep["methods"][20] == "own" and rep["texts"][20] == "Власний текст"
     assert rep["excluded"] == {"keep_en": 1, "placeholder": 1, "non_text": 1, "editor": 1}
     assert set(rep["excluded_ids"]["keep_en"]) == {60} and set(rep["excluded_ids"]["editor"]) == {70}
-    assert rep["by_method"] == {"w3i": 4, "jfn": 2, "meaning": 5, "own": 1}
+    assert rep["by_method"] == {"w3i": 4, "jfn": 2, "meaning": 5, "id": 0, "own": 1, "dup": 0}
     assert rep["visible"] == 12 and rep["translated"] == 12
     assert rep["texts"][60] == "Blizzard Entertainment" and rep["texts"][70] == " (Суфікс)"
 
@@ -244,7 +244,7 @@ def test_cli_prints_coverage_report(tmp_path, own, monkeypatch, capsys):
     assert c131.main([str(en_p), "--en", str(en_p), "--ua", str(ua_p), "--out", str(out_p)]) == 0
     text = capsys.readouterr().out
     assert "EN-рядків 16, видимих 12, перекладено 12" in text
-    assert "w3i 4, функція j 2, таблиця значень 5, власний переклад 1" in text
+    assert "w3i 4, функція j 2, таблиця значень 5, однаковий id 0, власний переклад 1, двійник 0" in text
     assert "видимих EN лишилось 0" in text and out_p.is_file()
 
 
@@ -260,10 +260,36 @@ def test_pairs_table_has_only_numeric_ids():
             assert en_id.isdigit() and isinstance(ua_id, int) and ua_id >= 0
 
 
-def test_classic_target_has_rebuild_list_not_bool_redirect():
-    t = tp.load_target("classic-1.31")
-    assert "campaign_map_redirect" not in t
-    assert t["campaign_map_rebuild"] == ["prologue01.w3m"]
+def test_only_classic_131_rebuilds_campaign_maps():
+    assert [t["id"] for t in tp.all_targets() if t.get("campaign_map_rebuild")] == ["classic-1.31"]
+
+
+# ---------------------------------------------------------------- однаковий id, двійник, клавіша
+def _data(wts, j=None):
+    return c131.MapData(wts={i: (t, "") for i, t in wts.items()}, j_refs=j or {})
+
+
+def test_same_id_twin_word_fix_and_hotkey(monkeypatch):
+    monkeypatch.setattr(ct, "STRINGS", {})
+    monkeypatch.setattr(ct, "WORD_FIXES", {"map.w3m": [("Ілліданна", "Іллідана")]})
+    en = _data({1: "Hello", 2: "Hello", 3: "Buy |cffffcc00B|rlade", 4: "Of Illidan", 5: "P", 6: "Lost"})
+    ua = _data({1: "Привіт", 3: "Купити клинок ", 4: "Ілліданна", 5: "P"})
+    rep = c131.pair_strings("map.w3m", en, ua, table={})
+    assert rep["texts"][1] == rep["texts"][2] == "Привіт"
+    assert rep["methods"] == {1: "id", 2: "dup", 3: "id", 4: "id"}
+    assert rep["texts"][3] == "Купити клинок (|cffffcc00B|r)" and rep["texts"][4] == "Іллідана"
+    assert rep["excluded_ids"]["non_text"] == [5] and [x["id"] for x in rep["left_en"]] == [6]
+
+
+def test_same_id_is_distrusted_when_a_positional_pair_contradicts_it(monkeypatch):
+    monkeypatch.setattr(ct, "STRINGS", {})
+    en = _data({1: "One", 2: "Two"}, {"F": [1]})
+    renumbered = _data({1: "Два", 7: "Один", 2: "Щось інше"}, {"F": [7]})
+    rep = c131.pair_strings("map.w3m", en, renumbered, table={})
+    assert rep["texts"][1] == "Один" and [x["id"] for x in rep["left_en"]] == [2]
+    assert "вимкнено" in rep["warnings"][0]
+    copied = _data({1: "Один", 7: "Один", 2: "Два"}, {"F": [7]})         # інший id, але той самий текст — не суперечність
+    assert c131.pair_strings("map.w3m", en, copied, table={})["left_en"] == []
 
 
 # ---------------------------------------------------------------- хук textpack.build
@@ -295,51 +321,83 @@ def setup_build(tmp_path: Path, with_en=True, monkeypatch=None):
     monkeypatch.setattr(c131, "load_pairs", lambda: {"alpha01.w3m": MEANING})
     monkeypatch.setattr(ct, "STRINGS", {"alpha01.w3m": OWN})
     monkeypatch.setattr(tp.ui_strings, "load", lambda: {})
-    target = {**tp.load_target("classic-1.31"), "campaign_map_rebuild": ["alpha01.w3m"]}
     upinfo = {"commit": "a" * 40, "variant": "full", "archive_sha256": "0" * 64, "files_dir": str(up)}
-    res = tp.build(target, upinfo, out=tmp_path / "out", ui_template=ui, en_maps=en_dir)
-    return res, up, ui
+    game = tmp_path / "game"
+    game.mkdir(exist_ok=True)
+    monkeypatch.setattr(tp, "own_source", lambda *a, **k: tmp_path / "none")
+    return lambda: tp.build(tp.load_target("classic-1.31"), upinfo, game=game, out=tmp_path / "out", ui_template=ui, en_maps=en_dir)
 
 
-def test_textpack_build_rebuilds_only_listed_map_and_redirects_only_it(tmp_path, monkeypatch):
-    res, up, _ = setup_build(tmp_path, monkeypatch=monkeypatch)
-    assert res.rebuilt == {"classic/roc/alpha01.w3m"}
-    built = res.files["classic/roc/alpha01.w3m"]
-    assert built == tmp_path / "out/classic/roc/alpha01.w3m"
-    assert res.files["classic/roc/other.w3m"] == up / "classic/roc/other.w3m"
-    assert res.files["classic/tft/beta02.w3x"] == up / "classic/tft/beta02.w3x"
-    # збудована карта — з EN-контейнера, український wts
+def test_textpack_build_puts_rebuilt_maps_where_the_game_opens_them(tmp_path, monkeypatch):
+    res = setup_build(tmp_path, monkeypatch=monkeypatch)()
+    built = res.files["Campaign/alpha01.w3m"]
+    assert built == tmp_path / "out/Campaign/alpha01.w3m"
     m = wc3map.MapArchive(str(built))
     assert m.read_file("war3map.w3i") == wc3map.MapArchive(str(tmp_path / "en/alpha01.w3m")).read_file("war3map.w3i")
     wts = c131.parse_wts(m.read_file("war3map.wts"))
     assert wts[30][0] == "Назва карти" and wts[1][0] == "Перший рядок"
-    assert res.stats["campaign131"]["classic/roc/alpha01.w3m"]["by_method"] == {"w3i": 4, "jfn": 2, "meaning": 5, "own": 1}
-    roc = res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
-    exp = res.files["UI/campaignstrings_exp.txt"].read_text(encoding="utf-8")
-    assert '"classic\\roc\\alpha01.w3m"' in roc and '"Campaign\\Alpha01.w3m"' not in roc
-    assert '"Campaign\\Other.w3m"' in roc                      # не перебудована → шлях як був
-    assert '"Campaign\\Frozen\\Beta02.w3x"' in exp and "classic\\tft" not in exp
-    ui = res.stats["ui"]
-    assert [x["key"] for x in ui["campaignstrings.txt"]["redirected"]] == ["[A] Mission0"]
-    assert ui["campaignstrings_exp.txt"]["redirected"] == []
+    # без EN-карти місія лишається оригінальною; upstream-карт classic/ 1.31 не ставить
+    assert not any(r.startswith("classic/") for r in res.files) and "Campaign/other.w3m" not in res.files
+    assert sum("українську карту не зібрано" in s for s in res.skipped) == 2
+    assert '"Campaign\\Alpha01.w3m"' in res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
 
 
-def test_textpack_build_without_en_map_skips_rebuild_and_keeps_path(tmp_path, monkeypatch):
-    res, up, _ = setup_build(tmp_path, with_en=False, monkeypatch=monkeypatch)
-    assert res.rebuilt == set()
-    assert res.files["classic/roc/alpha01.w3m"] == up / "classic/roc/alpha01.w3m"
-    assert any("немає EN-карти 1.31" in s for s in res.skipped)
-    roc = res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
-    assert '"Campaign\\Alpha01.w3m"' in roc and "classic\\roc" not in roc
-    assert res.stats["ui"]["campaignstrings.txt"]["redirected"] == []
-
-
-def test_textpack_build_rebuild_failure_skips_map_and_redirect(tmp_path, monkeypatch):
-    res, up, _ = setup_build(tmp_path, monkeypatch=monkeypatch)
+def test_textpack_build_unpaired_string_keeps_the_original_mission(tmp_path, monkeypatch):
+    build = setup_build(tmp_path, monkeypatch=monkeypatch)
     monkeypatch.setattr(c131, "load_pairs", lambda: {})      # без пари й без власного → видимий EN
-    res = tp.build({**tp.load_target("classic-1.31"), "campaign_map_rebuild": ["alpha01.w3m"]},
-                   {"commit": "a" * 40, "variant": "full", "archive_sha256": "0" * 64, "files_dir": str(up)},
-                   out=tmp_path / "out2", ui_template=tmp_path / "ui", en_maps=tmp_path / "en")
-    assert res.rebuilt == set() and res.files["classic/roc/alpha01.w3m"] == up / "classic/roc/alpha01.w3m"
-    assert any("перебудову для 1.31 скасовано" in s for s in res.skipped)
-    assert "classic\\roc" not in res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
+    res = build()
+    assert not any(r.startswith("Campaign/") for r in res.files)
+    assert any(s.startswith("Campaign/alpha01.w3m: українську карту не зібрано") for s in res.skipped)
+
+
+def test_credits_maps_stay_original(tmp_path, monkeypatch):
+    build = setup_build(tmp_path, monkeypatch=monkeypatch)
+    monkeypatch.setattr(ct, "CREDITS_MAPS", {"alpha01.w3m"})
+    res = build()
+    assert not any(r.startswith("Campaign/") for r in res.files) and not any("alpha01" in s for s in res.skipped)
+
+
+@pytest.mark.parametrize("name", ["alpha01.w3m", "ALPHA01.w3m"])
+def test_en_container_prefers_the_repack_map_and_survives_our_install(tmp_path, monkeypatch, name):
+    """Репак тримає в Campaign/ виправлені карти: беремо їх, а після нашого встановлення — оригінал із бекапу."""
+    import install_pack as ip
+    monkeypatch.setattr(c131, "is_english", lambda p: p.read_bytes() not in (b"OURS", b"BROKEN"))
+    rel, casc, game, new = "classic/roc/Alpha01.w3m", tmp_path / "casc", tmp_path / "game", tmp_path / "new"
+    for p, b in ((casc / "Alpha01.w3m", b"CASC"), (game / f"Campaign/{name}", b"REPACK"), (new, b"OURS")):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b)
+    assert tp.en_map_for(rel, casc).read_bytes() == b"CASC"
+    assert tp.en_map_for(rel, casc, game).read_bytes() == b"REPACK"
+    ip.apply_text(game, {"Campaign/alpha01.w3m": new, "Campaign/beta.w3m": new}, {"commit": "x"})
+    assert (game / "Campaign/alpha01.w3m").read_bytes() == b"OURS"
+    assert tp.en_map_for(rel, casc, game).read_bytes() == b"REPACK"
+    assert tp.en_map_for("classic/roc/beta.w3m", casc, game) is None      # наша карта ніколи не стає контейнером
+    (game / f"Campaign/{name}").write_bytes(b"BROKEN")                     # нечитна карта → наступне джерело
+    assert tp.en_map_for(rel, casc, game).read_bytes() == b"REPACK"
+    (game / f"Campaign/{name}").write_bytes(b"OURS")
+    ip.uninstall_text(game)
+    assert (game / f"Campaign/{name}").read_bytes() == b"REPACK" and not (game / "Campaign/beta.w3m").exists()
+    assert tp.campaign_rel("classic/tft/HumanX01.w3x") == "Campaign/FrozenThrone/humanx01.w3x"
+
+
+def test_own_translation_wins_and_only_for_its_english_text(monkeypatch):
+    """Upstream повторив сусідній рядок: правка за EN-текстом міняє лише хибний."""
+    monkeypatch.setattr(ct, "STRINGS", {"map.w3m": {ct.text_key("First"): "Перше"}})
+    rep = c131.pair_strings("map.w3m", _data({1: "First", 2: "Second"}), _data({1: "Друге", 2: "Друге"}), table={})
+    assert rep["texts"] == {1: "Перше", 2: "Друге"}
+
+
+@pytest.mark.parametrize(("en", "ua"), [
+    (("One", "Sound\\a01.mp3"), ("Один", "Sound\\a02.mp3")), (("One\r\nTwo", ""), ("Один", "")), (("Kill 5", ""), ("Убийте 6", ""))])
+def test_same_id_with_another_shape_is_not_paired(monkeypatch, en, ua):
+    monkeypatch.setattr(ct, "STRINGS", {})
+    rep = c131.pair_strings("map.w3m", c131.MapData(wts={1: en}), c131.MapData(wts={1: ua}), table={})
+    assert [x["id"] for x in rep["left_en"]] == [1]
+
+
+def test_unreadable_map_is_a_campaign_error_not_a_crash(tmp_path):
+    bad = tmp_path / "bad.w3m"
+    bad.write_bytes(b"garbage")
+    assert not c131.is_english(bad) and c131.is_english(make_en(tmp_path)) and not c131.is_english(make_ua(tmp_path))
+    with pytest.raises(c131.Campaign131Error, match="не читається"):
+        c131.build_map(bad, make_ua(tmp_path), tmp_path / "out.w3m")

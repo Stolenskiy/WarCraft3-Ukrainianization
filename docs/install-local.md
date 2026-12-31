@@ -25,7 +25,7 @@ defaults write "com.blizzard.WarcraftIII" "Allow Local Files" -int 1
 ### Windows
 <a id="windows"></a>
 
-Те саме в реєстрі (**лише ви самі**, інструменти проєкту реєстр не змінюють; `doctor` друкує команду):
+Те саме в реєстрі (`doctor` лише друкує команду; записує її тільки `run.py install-all` після вашої згоди):
 
 ```bat
 reg add "HKCU\Software\Blizzard Entertainment\Warcraft III" /v "Allow Local Files" /t REG_DWORD /d 1 /f
@@ -64,7 +64,7 @@ reg query "HKCU\Software\Blizzard Entertainment\Warcraft III" /v "Allow Local Fi
 melee-карти **лишаються оригінальними** й у `Maps/` нічого не кладемо
 (ADR `docs/decisions/0008-lan-compatibility-client-side-only.md`). Якщо в `Maps/`
 лишились пропатчені карти зі старих версій — видаліть їх (крім `Community/`).
-Кампанійні карти (`classic/`) — одиночна гра, їх переклад мережі не заважає.
+Кампанійні карти (`Campaign/`, `Campaign/FrozenThrone/`) — одиночна гра, їх переклад мережі не заважає.
 
 ### Перевірка
 
@@ -110,11 +110,7 @@ Warcraft III Classic/
 ## 3. Відкат усього
 
 ```bash
-# текстова частина
-rm -rf "Units" "UI" "fonts"                 # з кореня гри (лізьте лише туди!)
-
-# голосова частина
-find . -path ./Tools -prune -o -name "Peon*" -print   # приклад пошуку своїх файлів
+python tools/run.py uninstall     # текст, кампанії й голос: прибирає лише наші файли, повертає оригінали
 ```
 
 Або точково: кожен встановлений нами елемент має бекап у

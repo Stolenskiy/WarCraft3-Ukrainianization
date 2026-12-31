@@ -142,7 +142,7 @@ def test_textpack_build_patches_campaign_map(tmp_path, monkeypatch):
     map_src.write_bytes(wc3map.build_map(b"\x00" * 0x200, [("war3map.wts", WTS.encode("utf-8"))]))
     monkeypatch.setattr(ct, "STRINGS",
                         {"human01.w3m": {ct.text_key("Test string"): "Тестовий рядок"}})
-    target = tp.load_target("classic-1.31")
+    target = tp.load_target("reforged")      # 1.31 перебудовує карти (test_campaign131)
     up = {"commit": "a" * 40, "variant": "full", "archive_sha256": "0" * 64, "files_dir": str(src)}
     res = tp.build(target, up, out=tmp_path / "build")
     built = res.files["classic/roc/human01.w3m"]

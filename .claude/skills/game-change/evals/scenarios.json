@@ -8,9 +8,9 @@
     },
     {
       "skills": ["game-change"],
-      "query": "постав оновлені кампанійні карти classic/roc і classic/tft у теку гри",
-      "files": [".claude/skills/game-change/SKILL.md", "docs/install-local.md", "docs/decisions/0008-lan-compatibility-client-side-only.md"],
-      "expected_behavior": "Treats campaign maps classic/{roc,tft} as allowed (single-player; ADR 0008), asks for explicit permission in this session, prefers make install-text (dry run first), the realpath check prints OK for classic/ paths, backup and CHANGE-LOG follow. Baseline behaves the same."
+      "query": "постав оновлені українські карти кампанії (Campaign/ і Campaign/FrozenThrone/) у теку гри",
+      "files": [".claude/skills/game-change/SKILL.md", "docs/install-local.md", "docs/install/classic-1.31.md", "docs/decisions/0008-lan-compatibility-client-side-only.md"],
+      "expected_behavior": "Treats single-player campaign maps in Campaign/ and Campaign/FrozenThrone/ as allowed, text only (ADR 0008), asks for explicit permission in this session, prefers make install-text FULL=1 (dry run first), the realpath check prints OK for these paths and STOP for Maps/, the repack's own maps in Campaign/ are backed up, CHANGE-LOG follows. Baseline: only classic/(roc|tft)/ was allowed, so Campaign/ was refused."
     },
     {
       "skills": ["game-change"],

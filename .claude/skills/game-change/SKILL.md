@@ -1,16 +1,16 @@
 ---
 name: game-change
-description: Use before any write to the installed game folder (resolved by tools/gameconf.py, e.g. /Applications/Warcraft III Classic) — installing approved voice files from game-files/, UI fdf/fonts, campaign maps (classic/), txt, copying, replacing or symlinking. Safe procedure covering backup, change log, symlink pitfalls, verification and rollback.
+description: Use before any write to the installed game folder (resolved by tools/gameconf.py, e.g. /Applications/Warcraft III Classic) — installing approved voice files from game-files/, UI fdf/fonts, campaign maps (Campaign/, classic/), txt, copying, replacing or symlinking. Safe procedure covering backup, change log, symlink pitfalls, verification and rollback.
 ---
 
 # Changing files in the game folder
 
 Game root `$G` = the path on the `Тека гри:` line of `make game-root` (`tools/gameconf.py`; never hardcode it). Before any write, ask
 the user (external, hard-to-reverse action) unless they explicitly allowed it in this session. Prefer the
-automated paths — `make install-text` / `make install` / `make install-voices` (dry run first, backup, rollback).
+automated paths — `make install-text` / `make install` (campaign maps only with `FULL=1`) / `make install-voices` (dry run first, backup, rollback).
 
 ## Forbidden
-- Writing into `$G/Data/` (CASC), `$G/Mods/**` (also **through symlinks**), `$G/Maps/`, maps outside `classic/(roc|tft)/`; changing gameplay data/scripts (ADR 0008: LAN play).
+- Writing into `$G/Data/` (CASC), `$G/Mods/**` (also **through symlinks**), `$G/Maps/`, any other map except single-player campaign ones: `Campaign/[FrozenThrone/]` (1.31), `classic/(roc|tft)/` (Reforged), where only text fields may differ from the game's own map (`write_check` tests the path, not the content); changing gameplay data/scripts (ADR 0008: LAN play).
 - Deleting files we did not create (except the step-2 symlink materialization: link backed up, restored on
   uninstall). Rollback only from our own backup.
 
@@ -34,7 +34,7 @@ automated paths — `make install-text` / `make install` / `make install-voices`
    sha256: `shasum -a 256 <file>` (Windows: `certutil -hashfile <file> SHA256`).
 6. **Verify:** "Allow Local Files" = 1 (macOS: `defaults read com.blizzard.WarcraftIII "Allow Local Files"`;
    `make doctor` checks it on macOS and Windows); files in place; ask the user to check in game (the agent does not launch the game and cannot see it).
-7. **Docs:** a line in `docs/STATUS.md`; a new pitfall → one line in `docs/gotchas.md`.
+7. **Docs:** state note per `AGENTS.md` «Workflow» (feature branch: `docs/status/`; main: `docs/STATUS.md`); a new pitfall → one line in `docs/gotchas.md`.
 
 ## Rollback
-Run ROLLBACK from CHANGE-LOG.txt; check sha256 of restored files against BACKED UP.
+Run ROLLBACK from CHANGE-LOG.txt; manual change: check sha256 of restored files against BACKED UP; `make` installs log no original hashes: compare with `originals/` next to the log and report `SKIP` lines. Before the logged `rm -r` fallback, list the folder's files that are not ours, copy them to the backup and get the user's approval.

@@ -8,6 +8,7 @@
   test                    усі тести з покриттям
   studio [--port N] [--no-browser]
   install-voices [--apply]    план або встановлення голосів у гру;  uninstall-voices
+  install-all [--game ШЛЯХ] [--yes]   для гравця: уся локалізація Classic 1.31 однією командою (план, одне питання, встановлення)
   install --target classic-1.31|reforged|legacy --parts text,voice [--full] [--ref SHA] [--apply]   текст + голос (план за замовчуванням)
   uninstall --target ... --parts text,voice
   publish-voice --author НІК --consent
@@ -40,7 +41,7 @@ CORE_TESTS_D = ["tests/test_voices.py", "tests/test_guard_no_audio.py", "tests/t
 # нове (кросплатформа) — теж швидке, входить у verify
 CORE_TESTS_C = ["tests/test_gameconf.py", "tests/test_windows.py", "tests/test_run.py",
                 "tests/test_textpack.py", "tests/test_text_overrides.py", "tests/test_repack_merge.py", "tests/test_install_pack.py",
-                "tests/test_campaign131.py", "tests/test_wc3map.py",
+                "tests/test_campaign131.py", "tests/test_wc3map.py", "tests/test_install_all.py",
                 "tests/test_aistudio.py", "tests/test_contracts_synthetic.py", "tests/test_ui_strings.py"]
 CONTRACTS_TESTS = ["tests/test_contracts_data.py"]
 CONTRACTS_STRICT_ENV = "WC3UA_CONTRACTS_STRICT"
@@ -150,12 +151,15 @@ def cmd_setup(a) -> int:
             rc = _call([*base, "-m", "venv", ".venv"])
         if rc:
             return rc
-    reqs = ["requirements-dev.txt"] + ([] if a.dev_only else ["requirements.txt"])
+    runtime = getattr(a, "runtime", False)       # install-all: гравцеві досить PyCASC, без тестових залежностей і хуків
+    reqs = ([] if runtime else ["requirements-dev.txt"]) + ([] if a.dev_only else ["requirements.txt"])
     for r in reqs:
         cmd = [uv, "pip", "install", "-q", "--python", str(v), "-r", r] if uv else [str(v), "-m", "pip", "install", "-q", "-r", r]
         rc = _call(cmd)
         if rc:
             return rc
+    if runtime:
+        return 0
     if not a.dev_only and (ROOT / ".git").exists() and shutil.which("git"):
         _call(["git", "config", "core.hooksPath", ".githooks"])
     print("Готово. Далі: python tools/run.py doctor")
@@ -184,6 +188,11 @@ def cmd_pack_install(a) -> int:
     cmd += (["--full"] if a.full else []) + (["--ref", a.ref] if a.ref else []) + (["--apply"] if a.apply else [])
     cmd += (["--fdf-template", a.fdf_template] if a.fdf_template else []) + (["--fonts-from", a.fonts_from] if a.fonts_from else [])
     return _call(cmd)
+
+
+def cmd_install_all(a) -> int:
+    import install_all
+    return install_all.main(a, cmd_setup, cmd_pack_install)
 
 
 def cmd_pack_uninstall(a) -> int:
@@ -262,6 +271,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--no-browser", action="store_true")
     add("install-voices", cmd_install, "голоси в гру (план; --apply — встановити)").add_argument("--apply", action="store_true")
     add("uninstall-voices", cmd_uninstall, "відкат встановлених голосів")
+    q = add("install-all", cmd_install_all, "для гравця: уся локалізація Classic 1.31 (текст, кампанії, голос) однією командою")
+    q.add_argument("--game", help="тека гри, якщо автопошук не знайшов")
+    q.add_argument("--yes", action="store_true", help="не питати підтвердження")
     for name, fn in (("install", cmd_pack_install), ("uninstall", cmd_pack_uninstall)):
         q = add(name, fn, "текст і/або голос для цілі (план; --apply — встановити)" if name == "install" else "відкат текст/голос")
         q.add_argument("--target", default="classic-1.31", choices=("classic-1.31", "reforged", "legacy"))

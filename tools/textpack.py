@@ -7,12 +7,11 @@
   * add_hotkey_markers: Classic 1.31 показує гарячі клавіші лише розміткою в Tip; Reforged-переклад її не має.
   * build_fdf131: FDF формату 1.31 = структура (id, порядок, CRLF/BOM) з власних файлів гри + значення upstream.
   * build_ui131: UI/campaignstrings(_exp).txt і UI/machelpstrings.txt 1.31 = шаблон власних файлів гри +
-    наші переклади (tools/ui_strings.py, data/ui-translations/ui131.json); шляхи місій → лише перебудовані
-    для 1.31 карти classic/ (ключ цілі `campaign_map_rebuild`, tools/campaign131.py).
+    наші переклади (tools/ui_strings.py, data/ui-translations/ui131.json); шляхи місій не змінюються.
   * build: готове дерево встановлення для цілі (data/targets/*.json) у `data/local/cache/build/<ціль>/`.
     Далі наші правки (tools/text_overrides.py, data/text-overrides/units.json; перебудовані карти кампаній —
-    tools/campaign131.py: EN-карта 1.31 + український war3map.wts; решта карт — власні переклади рядків
-    upstream-карт, tools/campaign_translations.py) і, якщо в теці гри є патч балансу
+    tools/campaign131.py: EN-карта 1.31 + український war3map.wts → `Campaign/`, ключ цілі `campaign_map_rebuild`;
+    для інших цілей — власні переклади рядків upstream-карт у classic/, tools/campaign_translations.py) і, якщо в теці гри є патч балансу
     репаку (WC3Patcher), зведення з ним (tools/repack_merge.py): його нові підказки/характеристики інакше ховаються.
 Помилка розкладу upstream (немає Units/*.txt тощо) → TextPackError ДО будь-якого запису в гру.
 """
@@ -434,42 +433,59 @@ def en_maps_source(game: Path | None, explicit: Path | None = None) -> Path | No
     return d if d.is_dir() and (any(d.glob("*.w3m")) or any(d.glob("*.w3x")) or (d / "frozenthrone").is_dir()) else None
 
 
-def en_map_for(rel: str, en_maps: Path) -> Path:
-    """EN-оригінал для `classic/<roc|tft>/<файл>`: RoC — у корені теки, TFT — у frozenthrone/."""
+def campaign_rel(rel: str) -> str:
+    """`classic/<roc|tft>/<файл>` (upstream) → шлях, за яким карту відкриває сама гра 1.31: і екран кампанії,
+    і скрипт попередньої місії (SetNextLevelBJ, ChangeLevel) кличуть `Campaign\\[FrozenThrone\\]<файл>`."""
     _, sub, fname = rel.split("/")
-    return Path(en_maps) / ("frozenthrone" if sub.lower() == "tft" else "") / fname
+    return ("Campaign/FrozenThrone/" if sub.lower() == "tft" else "Campaign/") + fname.lower()
 
 
-UI_TXT = (("UI/campaignstrings.txt", "roc", "campaignstrings.txt"),
-          ("UI/campaignstrings_exp.txt", "tft", "campaignstrings_exp.txt"),
-          ("UI/machelpstrings.txt", None, "machelpstrings.txt"))
+def _find_nocase(d: Path, name: str) -> Path | None:
+    return next((p for p in d.iterdir() if p.name.lower() == name.lower()), None) if d.is_dir() else None
+
+
+def en_map_for(rel: str, en_maps: Path | None, root: Path | None = None) -> Path | None:
+    """EN-контейнер для `classic/<roc|tft>/<файл>`. Репак тримає в `Campaign/` власні виправлені карти (таблиця
+    юнітів) — вони головніші за CASC; якщо на їхньому місці вже наша карта, беремо оригінал із нашого бекапу.
+    Нечитна або вже українська карта контейнером не буває."""
+    cands: list[Path | None] = []
+    if root is not None:
+        dst, ns = campaign_rel(rel), Path(root) / "Backups/ua-text"
+        try:
+            man = {k.lower(): v for k, v in json.loads((ns / "manifest.json").read_text(encoding="utf-8"))["files"].items()}
+        except (OSError, ValueError, KeyError):
+            man = {}
+        info = man.get(dst.lower(), {})
+        loose = _find_nocase((Path(root) / dst).parent, Path(dst).name)
+        if loose and sha256_file(loose) not in (info.get("sha256"), info.get("was")):
+            cands.append(loose)
+        cands.append(_find_nocase((ns / "originals" / dst).parent, Path(dst).name))
+    if en_maps is not None:
+        _, sub, fname = rel.split("/")
+        cands.append(_find_nocase(Path(en_maps) / ("frozenthrone" if sub.lower() == "tft" else ""), fname))
+    return next((p for p in cands if p and p.is_file() and campaign131.is_english(p)), None)
+
+
+UI_TXT = (("UI/campaignstrings.txt", ui_strings.build_campaign), ("UI/campaignstrings_exp.txt", ui_strings.build_campaign),
+          ("UI/machelpstrings.txt", ui_strings.build_plain))
 
 
 def _build_ui131(res: BuildResult, target: dict, out: Path, game: Path | None, ui_template: Path | None) -> None:
-    """UI-таблиці 1.31 у дерево збірки: шаблон EN з гри + наші переклади.
-    MissionN переспрямовується ЛИШЕ на карти, перебудовані для 1.31 (res.rebuilt, tools/campaign131.py);
-    решта місій лишається на `Campaign\\…` (EN-карти з CASC)."""
+    """UI-таблиці 1.31 у дерево збірки: шаблон EN з гри + наші переклади."""
     src = ui_source(game, ui_template)
     if src is None:
         res.skipped.append("UI 1.31: немає шаблонів (UI/*.txt власної гри). Вкажіть ui_template або виконайте `make setup-refs`; "
                            "екран кампанії й довідка лишаться англійськими")
         return
     tables, rep = ui_strings.load(), {}
-    for rel, sub, tname in UI_TXT:
+    for rel, make in UI_TXT:
+        tname = rel.split("/")[-1]
         tpl = next((p for p in Path(src).iterdir() if p.is_file() and p.name.lower() == tname), None)
         if tpl is None:
             res.skipped.append(f"{rel}: у шаблоні гри немає {tname} — пропущено")
             continue
         dst = out / rel
-        if sub is None:
-            rep[tname] = ui_strings.build_plain(tpl, tables.get(tname, {}), dst)
-        else:
-            maps = {}
-            for r in sorted(res.rebuilt):
-                p = r.split("/")
-                if len(p) == 3 and p[0] == "classic" and p[1] == sub and r.lower().endswith((".w3m", ".w3x")):
-                    maps[p[2].lower()] = "\\".join(p)
-            rep[tname] = ui_strings.build_campaign(tpl, tables.get(tname, {}), dst, maps=maps, redirect=bool(maps))
+        rep[tname] = make(tpl, tables.get(tname, {}), dst)
         res.files[rel] = dst
     res.stats["ui"] = rep
 
@@ -481,7 +497,6 @@ class BuildResult:
     stats: dict = field(default_factory=dict)
     skipped: list[str] = field(default_factory=list)            # що не зроблено і чому (розклад upstream змінився тощо)
     source: dict = field(default_factory=dict)                  # commit, variant, archive_sha256
-    rebuilt: set[str] = field(default_factory=set)              # classic/{roc,tft}/… перебудовані для 1.31 (campaign131)
 
 
 def _excluded(rel: str, target: dict) -> bool:
@@ -492,7 +507,7 @@ def build(target: dict, up: dict, game: Path | None = None, fdf_template: Path |
           fonts_from: Path | None = None, out: Path | None = None, ui_template: Path | None = None,
           en_maps: Path | None = None) -> BuildResult:
     """up = get_upstream(...). Усе у відрізі `out` (типово data/local/cache/build/<ціль>/); у гру нічого не пишемо.
-    `en_maps` — тека EN-карт 1.31 (типово кеш own-en / CASC гри) для карт із `campaign_map_rebuild`."""
+    `en_maps` — тека EN-карт 1.31 (типово кеш own-en / CASC гри) для цілей із `campaign_map_rebuild`."""
     res = BuildResult(source={k: up[k] for k in ("commit", "variant", "archive_sha256")})
     src = Path(up["files_dir"])
     out = Path(out or cache_root() / "build" / target["id"])
@@ -504,8 +519,10 @@ def build(target: dict, up: dict, game: Path | None = None, fdf_template: Path |
         raise TextPackError("розклад upstream змінився: Units/*.txt не знайдено")
     st: dict = {}
     ov, ov_n = text_overrides.load(), 0
-    rebuild = {str(n).lower() for n in target.get("campaign_map_rebuild", [])}
-    emaps, emaps_tried = en_maps, False
+    rebuild = bool(target.get("campaign_map_rebuild"))
+    root = Path(game) / target.get("game_subdir", "") if game is not None else None
+    if rebuild and any(r.startswith("classic/") for r in allf):
+        en_maps = en_maps_source(game, en_maps)
     for rel in allf:
         top = rel.split("/")[0]
         if _excluded(rel, target) or rel.startswith("UI/framedef/"):
@@ -529,27 +546,22 @@ def build(target: dict, up: dict, game: Path | None = None, fdf_template: Path |
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(new.encode("utf-8"))
             res.files[rel] = dst
-        elif top == "classic" and rel.lower().endswith((".w3m", ".w3x")) and os.path.basename(rel).lower() in rebuild:
-            # перебудова карти для 1.31: EN-оригінал гри + український war3map.wts з upstream (tools/campaign131.py);
-            # лише такі карти переспрямовуються в UI/campaignstrings(_exp).txt
-            if not emaps_tried:
-                emaps, emaps_tried = en_maps_source(game, en_maps), True
-            en_p = en_map_for(rel, emaps) if emaps else None
-            if en_p is None or not en_p.is_file():
-                res.skipped.append(f"{rel}: немає EN-карти 1.31 для перебудови (кеш own-en або CASC гри) — "
-                                   "лишається upstream-карта, шлях місії не змінюється")
-                res.files[rel] = f
+        elif top == "classic" and rebuild:
+            # 1.31 не читає classic/ сама: EN-карта гри + український war3map.wts (tools/campaign131.py) лягає в Campaign/;
+            # титри й карти, які не вдалося перебудувати, не ставимо зовсім — гра відкриє свій оригінал
+            if os.path.basename(rel).lower() in campaign_translations.CREDITS_MAPS:
+                continue
+            res.stats["campaign131_total"] = res.stats.get("campaign131_total", 0) + 1
+            en_p, dst = en_map_for(rel, en_maps, root), campaign_rel(rel)
+            if en_p is None:
+                res.skipped.append(f"{dst}: немає EN-карти 1.31 (кеш own-en або CASC гри, потрібен `run.py setup`) — українську карту не зібрано")
+                continue
+            try:
+                res.stats.setdefault("campaign131", {})[dst] = campaign131.build_map(en_p, f, out / dst)
+            except campaign131.Campaign131Error as ex:
+                res.skipped.append(f"{dst}: українську карту не зібрано, місія лишиться як є — {ex}")
             else:
-                dst = out / rel
-                try:
-                    rep = campaign131.build_map(en_p, f, dst)
-                except campaign131.Campaign131Error as ex:
-                    res.skipped.append(f"{rel}: перебудову для 1.31 скасовано — {ex}")
-                    res.files[rel] = f
-                else:
-                    res.files[rel] = dst
-                    res.rebuilt.add(rel)
-                    res.stats.setdefault("campaign131", {})[rel] = rep
+                res.files[dst] = out / dst
         elif top == "classic" and campaign_translations.applies(rel):
             # власні переклади рядків усередині кампанійних карт (war3map.wts):
             # карта з upstream-кешу патчиться й пишеться в дерево збірки

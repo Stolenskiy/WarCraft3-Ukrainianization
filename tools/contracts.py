@@ -78,7 +78,7 @@ HOTKEY_KEYS = ("hotkey", "researchhotkey", "unhotkey")
 # Engine keys whose values are codes/paths, never text: must stay identical to the EN original.
 ENGINE_KEYS = (frozenset(NON_TRANSLATABLE) - set(HOTKEY_KEYS)) | {"globalsound"}
 # ADR 0008: only client-side surfaces may be installed (plus install_pack.lan_forbidden()).
-LAN_ALLOWED_PREFIXES = ("Units/", "UI/", "doodads/", "fonts/", "movies/captions/", "classic/roc/", "classic/tft/")
+LAN_ALLOWED_PREFIXES = ("Units/", "UI/", "doodads/", "fonts/", "movies/captions/", "classic/roc/", "classic/tft/", "Campaign/")
 # Movie captions: TFT has its intro/outro; the rest belong to RoC.
 TFT_CAPTIONS = {"introx.srt", "outrox.srt"}
 
@@ -198,8 +198,12 @@ def ua_path(rel: str, *, allow_light: bool = True) -> Path | None:
 
 def _campaign_ua(rel: str) -> Path | None:
     b = _maybe_build()
-    if b is not None and (b / rel).is_file():
-        return b / rel
+    for r in (rel, textpack.campaign_rel(rel)) if rel.startswith("classic/") else (rel,):   # 1.31: maps are built into Campaign/
+        if b is not None and (b / r).is_file():
+            return b / r
+    if (b is not None and rel.startswith("classic/") and (b / "Campaign").is_dir()
+            and Path(rel).name.lower() not in ct.CREDITS_MAPS):
+        return None                                # 1.31: the mission was not built, so the game shows English
     p = full_dir() / rel
     return p if p.is_file() else None
 
@@ -735,7 +739,7 @@ def quality_findings() -> list[Finding]:
             rel = f"classic/{sub}/{p.name}"
             table = ct.STRINGS.get(p.name, {})
             try:
-                ua_wts = _read_wts(p)
+                ua_wts = _read_wts(_campaign_ua(rel) or p)
             except Exception:
                 continue
             for _sid, (text, label) in ua_wts.items():
@@ -889,6 +893,8 @@ def installed_paths() -> list[str]:
         if rel.startswith("UI/framedef/") or (top == "fonts" and target.get("fonts") != "upstream"):
             continue
         if any(re.search(pat, rel, re.I) for pat in target.get("exclude", [])):
+            continue
+        if top == "classic" and target.get("campaign_map_rebuild"):     # only the rebuilt Campaign/ maps are installed
             continue
         rels.add(rel)
     if target.get("fonts") == "own":
