@@ -122,8 +122,9 @@ in the built pack (full install). All 42 RoC and 37 TFT missions are
 redirected; TFT Undead `Mission13` points at
 `Doodads\Cinematic\ArthasIllidanFight\ArthasIllidanFight.mdl`, not a map, so
 it stays. Switch: set `"campaign_map_redirect": false` in the target config
-to keep the original `Campaign\…` paths (if 1.31.1 refuses the upstream
-maps saved by Reforged — ❓ not tested in game yet). No file is added to
+to keep the original `Campaign\…` paths. Default is now `false`: the owner's
+2026-12-31 test showed an empty error dialog on the upstream (Reforged-saved)
+Prologue map; fallback U3c in `docs/plans/full-translation.md`. No file is added to
 `Campaign/`; `Maps/` is untouched (ADR 0008 — only client-side `UI/*.txt`).
 
 Kept in the contracts baseline on purpose: `Background` and `AmbientSound`

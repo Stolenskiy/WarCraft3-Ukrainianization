@@ -6,7 +6,7 @@
   "hotkey_markers": true,
   "fdf": "131",
   "ui_strings": "131",
-  "campaign_map_redirect": true,
+  "campaign_map_redirect": false,
   "fonts": "own",
   "font_files": ["frizqt__.ttf", "dfheimd.ttf", "dffn_b31.ttf"],
   "exclude": [],

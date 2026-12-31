@@ -191,7 +191,8 @@ def run_build(tmp_path, monkeypatch, target=None, ui_template="default"):
 
 
 def test_textpack_build_adds_ui_files_and_redirects(tmp_path, monkeypatch):
-    res = run_build(tmp_path, monkeypatch)
+    t = {**tp.load_target("classic-1.31"), "campaign_map_redirect": True}
+    res = run_build(tmp_path, monkeypatch, target=t)
     roc = res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
     exp = res.files["UI/campaignstrings_exp.txt"].read_text(encoding="utf-8")
     mac = res.files["UI/machelpstrings.txt"].read_text(encoding="utf-8")
@@ -204,7 +205,9 @@ def test_textpack_build_adds_ui_files_and_redirects(tmp_path, monkeypatch):
 
 
 def test_textpack_build_switch_off_keeps_campaign_paths(tmp_path, monkeypatch):
-    t = {**tp.load_target("classic-1.31"), "campaign_map_redirect": False}
+    # реальна ціль: вимкнено 2026-12-31 (1.31.1 не відкриває Reforged-карти upstream)
+    t = tp.load_target("classic-1.31")
+    assert t["campaign_map_redirect"] is False
     res = run_build(tmp_path, monkeypatch, target=t)
     roc = res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
     exp = res.files["UI/campaignstrings_exp.txt"].read_text(encoding="utf-8")
