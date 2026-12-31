@@ -26,3 +26,7 @@ Moved from CLAUDE.md. Add a new pitfall here as one bullet (with a pointer to th
 - macOS "Allow Local Files" domains: the 1.31 repack — `com.blizzard.WarcraftIII`, Reforged — `com.blizzard.Warcraft III` (with a space); on CI/other file systems the case of names (`OrcUnitStrings.txt`) is kept as in the existing file.
 - Upstream catalog: `LIGHT[Interface only]/_retail_/` — brackets break `glob`; use `os.listdir`.
 - Cinematic subtitles (1.31): the game shows transmission text only when Options → Sound → Subtitles is on; the 1.31 macOS repack stores prefs in `com.blizzard.Warcraft III Public Test` (`defaults read …` → `"Sound/subtitles" = 0` by default; `com.blizzard.WarcraftIII` holds only "Allow Local Files"). Campaign `war3map.j` never call `ForceCinematicSubtitlesBJ` (0 of 93 EN maps), so the option is the only switch; no file in our text pack affects it.
+- Map archives (`tools/wc3map.py::rebuild_map`): an archive our own reader opens may still be unreadable for the game. The hash-table slot comes from
+  `mpq_hash(name, TABLE_INDEX)`, not from the stored name hashes (keep the original table); `(listfile)`/`(attributes)` are encrypted with an
+  offset-dependent key (moving = re-encrypting). Symptom in 1.31.1: an empty error dialog, then a dark screen. Check with `wc3map.find_block`
+  (looks up like the game); independent check — StormLib.

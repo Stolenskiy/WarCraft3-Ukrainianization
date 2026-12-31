@@ -3,9 +3,10 @@
 
 Reads:  extract files by name from a .w3m/.w3x map (handles compressed,
 encrypted (listfile), pkware/zlib decompression).
-Writes: rebuilds a map archive with the same file set, keeping the original
-0x200-byte W3X header untouched. New files are stored uncompressed and
-unencrypted (WC3 accepts this).
+Writes: rebuild_map() re-packs a map in the layout of the originals (zlib
+sectors, original hash-table slots, re-encrypted (listfile)/(attributes));
+check the result with find_block(), which looks files up like the game.
+build_map() makes simple synthetic archives (single units) for tests.
 
 w3i helpers: parse/patch the map info file (name, author, description,
 suggested players), following TRIGSTR references into war3map.wts.
@@ -77,6 +78,21 @@ def encrypt(data, key):
     return _crypt_words(data, key, False)
 
 
+def _crypt_sector(data, key, decrypt_dir):
+    """Sector crypt: whole 32-bit words only, a 1-3 byte tail stays plain."""
+    n = len(data) & ~3
+    return _crypt_words(data[:n], key & 0xFFFFFFFF, decrypt_dir) + data[n:]
+
+
+def file_key(name, off, fsize, flags):
+    """Encryption key of an archived file. With FIX_KEY it depends on the file's OFFSET in the
+    archive, so an encrypted file cannot be moved without re-encrypting it."""
+    key = mpq_hash(name.split("\\")[-1], MPQ_HASH_FILE_KEY)
+    if flags & FLAG_FIX_KEY:
+        key = ((key + off) & 0xFFFFFFFF) ^ fsize
+    return key
+
+
 # ---------------------------------------------------------------------------
 # Reader
 # ---------------------------------------------------------------------------
@@ -141,9 +157,7 @@ class MapArchive:
         data = self.raw[start:start + csize]
         key = 0
         if flags & FLAG_ENCRYPTED:
-            key = mpq_hash(name.split("\\")[-1], MPQ_HASH_FILE_KEY)
-            if flags & FLAG_FIX_KEY:
-                key = (key + bi - (self.mpq_header_off)) & 0xFFFFFFFF
+            key = file_key(name, off, fsize, flags)
         if not (flags & FLAG_EXISTS):
             raise ValueError("block not exists: %s" % name)
         if flags & FLAG_ENCRYPTED:
@@ -152,9 +166,12 @@ class MapArchive:
             else:
                 # sector table is encrypted too
                 nsect = (fsize + self.sector_size - 1) // self.sector_size
-                sect_tbl = decrypt(data[: (nsect + 1) * 4], key)
-                data = sect_tbl + data[(nsect + 1) * 4:]
-                return self._read_sectors(data, fsize, flags)
+                sect_tbl = decrypt(data[: (nsect + 1) * 4], (key - 1) & 0xFFFFFFFF)
+                offs = struct.unpack("<%dI" % (nsect + 1), sect_tbl)
+                if offs[0] != len(sect_tbl) or offs[-1] != csize:
+                    raise ValueError("wrong key or corrupt sector table: %s" % (name or bi))
+                body = b"".join(_crypt_sector(data[offs[s]:offs[s + 1]], key + s, True) for s in range(nsect))
+                return self._read_sectors(sect_tbl + body, fsize, flags)
         if flags & FLAG_SINGLE_UNIT:
             if flags & FLAG_COMPRESSED:
                 if csize < fsize:
@@ -443,82 +460,134 @@ def parse_wts(data):
     return out
 
 
+def pack_sectors(data, sector_size, key=None):
+    """Pack a file the way the World Editor does: sector offset table + zlib sectors (mask 0x02;
+    a sector that does not shrink is stored as is). key = encrypt with this file key."""
+    nsect = (len(data) + sector_size - 1) // sector_size
+    chunks = []
+    for s in range(nsect):
+        raw = data[s * sector_size:(s + 1) * sector_size]
+        z = b"\x02" + zlib.compress(raw, 9)
+        chunks.append(z if len(z) < len(raw) else raw)
+    offs = [4 * (nsect + 1)]
+    for c in chunks:
+        offs.append(offs[-1] + len(c))
+    tbl = struct.pack("<%dI" % len(offs), *offs)
+    if key is not None:
+        tbl = encrypt(tbl, (key - 1) & 0xFFFFFFFF)
+        chunks = [_crypt_sector(c, key + s, False) for s, c in enumerate(chunks)]
+    return tbl + b"".join(chunks)
+
+
+ATTR_CRC32 = 1
+
+
+def _rebuild_attributes(old, src_blocks, new_crc):
+    """(attributes) v100 with CRC32 only: old CRCs of untouched files, fresh ones for overridden files."""
+    ver, flags = struct.unpack_from("<II", old, 0)
+    if not flags & ATTR_CRC32:
+        return struct.pack("<II", ver, 0)
+    crcs = [new_crc[i] if i in new_crc else struct.unpack_from("<I", old, 8 + 4 * bi)[0]
+            for i, bi in enumerate(src_blocks)]
+    return struct.pack("<II", ver, ATTR_CRC32) + struct.pack("<%dI" % len(crcs), *crcs)
+
+
 def rebuild_map(src_path, overrides=None):
-    """Rebuild a map archive.
+    """Rebuild a map archive so that the GAME can read it, not only MapArchive.
 
     overrides: dict {name-or-block-index: bytes-or-None}; None = drop file.
-    Unchanged files are copied verbatim (raw sector data, original flags),
-    so no decompression of untouched files is needed. Overridden files are
-    stored uncompressed as single units. Unknown-name files keep their
-    original hash-table identity (name hashes).
-    Returns (bytes, kept) where kept is [(hash_entry, data)].
+    Same layout as the source: header, files, hash table, block table. Rules that matter to the game
+    (broken before 2026-12-31: 1.31.1 showed an empty error dialog on every rebuilt map):
+      * the hash table keeps its size and slots — the slot comes from mpq_hash(name, TABLE_INDEX), which
+        cannot be derived from a stored entry (it holds only NAME_A/NAME_B);
+      * (listfile) and (attributes) are encrypted with an offset-dependent key — re-encrypted here;
+        (attributes) gets the CRC32 of the overridden files, (listfile) loses the dropped ones;
+      * overridden files are zlib sectors (0x80000200) like the originals, not single units.
+    Other unchanged files are copied verbatim. Returns (bytes, kept), kept = [(hash_entry, data)].
     """
     m = MapArchive(src_path)
-    overrides = overrides or {}
-
-    by_block = {}
-    for h in m.hash_table:
-        if h[0] == 0xFFFFFFFF and h[1] == 0xFFFFFFFF and h[3] == 0xFFFFFFFF:
+    overrides = dict(overrides or {})
+    ov = {}                                             # block index -> bytes | None
+    dropped = set()
+    for name, data in overrides.items():
+        bi = name if isinstance(name, int) else m.entries.get((mpq_hash(name, MPQ_HASH_NAME_A),
+                                                               mpq_hash(name, MPQ_HASH_NAME_B)))
+        if bi is None:
             continue
-        if h[3] >= len(m.block_table):   # битий хеш-запис (за межами таблиці блоків) — як у entries
-            continue
-        by_block.setdefault(h[3], []).append(h)
+        ov[bi] = data
+        if data is None and isinstance(name, str):
+            dropped.add(name.lower())
 
-    name_of_block = {}
-    for name in overrides:
-        if isinstance(name, str):
-            h1, h2 = mpq_hash(name, MPQ_HASH_NAME_A), mpq_hash(name, MPQ_HASH_NAME_B)
-            bi = m.entries.get((h1, h2))
-            if bi is not None:
-                name_of_block[bi] = name
+    special = {}                                        # block index -> "(listfile)" | "(attributes)"
+    for name in ("(listfile)", "(attributes)"):
+        bi = m.entries.get((mpq_hash(name, MPQ_HASH_NAME_A), mpq_hash(name, MPQ_HASH_NAME_B)))
+        if bi is not None:
+            special[bi] = name
 
-    kept = []  # (hash_entry, raw_data, block_entry_or_None)
-    for bi in sorted(by_block):
-        name = name_of_block.get(bi)
-        ov = overrides.get(bi, overrides.get(name, "__missing__"))
-        if ov is None:
+    used = {h[3] for h in m.hash_table if h[3] < len(m.block_table)}   # битий хеш-запис — поза таблицею блоків
+    src_blocks = [bi for bi in range(len(m.block_table)) if bi in used and ov.get(bi, b"") is not None]
+    new_index = {bi: i for i, bi in enumerate(src_blocks)}
+
+    contents = {}                                       # block index -> новий вміст (решта — байт у байт)
+    for bi, data in ov.items():
+        if data is not None:
+            contents[bi] = data
+    for bi, name in special.items():
+        if bi in ov or bi not in new_index:
             continue
+        data = m.read_block(bi, name)
+        if name == "(listfile)" and dropped:
+            data = b"".join(ln for ln in data.splitlines(keepends=True)
+                            if ln.strip().decode("utf-8", "replace").lower() not in dropped)
+        contents[bi] = data
+    for bi, name in special.items():
+        if name == "(attributes)" and bi in contents and bi not in ov:
+            new_crc = {new_index[b]: zlib.crc32(d) for b, d in ov.items() if d is not None}
+            contents[bi] = _rebuild_attributes(contents[bi], src_blocks, new_crc)
+
+    packed, blocks, raws = bytearray(), [], {}
+    for bi in src_blocks:
         off, csize, fsize, flags = m.block_table[bi]
-        if ov == "__missing__":
+        cur = 0x20 + len(packed)
+        if bi in contents:
+            data, flags = contents[bi], FLAG_EXISTS | FLAG_COMPRESSED
+            key = None
+            if bi in special and m.block_table[bi][3] & FLAG_ENCRYPTED:
+                flags |= FLAG_ENCRYPTED | FLAG_FIX_KEY
+                key = file_key(special[bi], cur, len(data), flags)
+            raw, fsize = pack_sectors(data, m.sector_size, key) if data else b"", len(data)
+        else:
+            if flags & FLAG_FIX_KEY:
+                raise ValueError("encrypted block %d has an unknown name: cannot be moved" % bi)
             raw = m.raw[m.mpq_header_off + off: m.mpq_header_off + off + csize]
-            kept.append((by_block[bi][0], raw, (off, csize, fsize, flags)))
-        else:
-            kept.append((by_block[bi][0], ov, None))
-        for h in by_block[bi][1:]:
-            kept.append((h, kept[-1][1], kept[-1][2]))
+        blocks.append((cur, len(raw), fsize, flags))
+        raws[bi] = raw
+        packed += raw
 
-    hash_count = max(16, 1 << (2 * len(kept) - 1).bit_length())
-    ht = [(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF)] * hash_count
-    for n, (h, _data, _be) in enumerate(kept):
-        idx = h[0] & (hash_count - 1)
-        while ht[idx][3] != 0xFFFFFFFF:
-            idx = (idx + 1) % hash_count
-        ht[idx] = (h[0], h[1], 0, n)
+    deleted = (0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFE)   # «видалено»: ланцюжок пошуку не рветься
+    ht = [h if h[3] >= 0xFFFFFFFE else ((*h[:3], new_index[h[3]]) if h[3] in new_index else deleted)
+          for h in m.hash_table]
+    kept = [(h, contents.get(src_blocks[h[3]], raws[src_blocks[h[3]]])) for h in ht if h[3] < len(blocks)]
 
-    header_size = 0x20
-    block_off = header_size + hash_count * 16
-    data_off = block_off + len(kept) * 16
+    ht_raw = encrypt(b"".join(struct.pack("<IIII", *e) for e in ht), mpq_hash("(hash table)", MPQ_HASH_FILE_KEY))
+    bt_raw = encrypt(b"".join(struct.pack("<IIII", *e) for e in blocks), mpq_hash("(block table)", MPQ_HASH_FILE_KEY))
+    hash_off = 0x20 + len(packed)
+    block_off = hash_off + len(ht_raw)
+    header = b"MPQ\x1a" + struct.pack("<IIHHIIII", 0x20, block_off + len(bt_raw), 0,
+                                       (m.sector_size // 512).bit_length() - 1, hash_off, block_off, len(ht), len(blocks))
+    out = m.raw[:m.mpq_header_off] + header + bytes(packed) + ht_raw + bt_raw     # W3X-заголовок (HM3W), якщо є, — як був
+    return out, kept
 
-    blocks = []
-    packed = bytearray()
-    cur = data_off
-    for _h, data, be in kept:
-        if be is None:
-            blocks.append((cur, len(data), len(data), FLAG_EXISTS | FLAG_SINGLE_UNIT))
-        else:
-            _, csize, fsize, flags = be
-            blocks.append((cur, csize, fsize, flags))
-        packed += data
-        cur += len(data)
 
-    ht_raw = encrypt(b"".join(struct.pack("<IIII", *e) for e in ht),
-                     mpq_hash("(hash table)", MPQ_HASH_FILE_KEY))
-    bt_raw = encrypt(b"".join(struct.pack("<IIII", *e) for e in blocks),
-                     mpq_hash("(block table)", MPQ_HASH_FILE_KEY))
-
-    header = b"MPQ\x1a" + struct.pack("<IIHHIIII",
-                         0x20, data_off + len(packed), 0, 3,
-                         header_size, block_off, hash_count, len(kept))
-    out = bytearray(b"\x00" * m.mpq_header_off)
-    out += header + ht_raw + bt_raw + packed
-    return bytes(out), kept
+def find_block(archive, name):
+    """Find a file the way the game does: start at TABLE_INDEX, probe until an empty slot.
+    MapArchive.entries is a dict and hides a misplaced hash table — use this to check built maps."""
+    n = len(archive.hash_table)
+    start, a, b = (mpq_hash(name, t) for t in (MPQ_HASH_TABLE_INDEX, MPQ_HASH_NAME_A, MPQ_HASH_NAME_B))
+    for k in range(n):
+        h = archive.hash_table[(start + k) % n]
+        if h[3] == 0xFFFFFFFF:
+            return None
+        if h[0] == a and h[1] == b and h[3] < len(archive.block_table):
+            return h[3]
+    return None

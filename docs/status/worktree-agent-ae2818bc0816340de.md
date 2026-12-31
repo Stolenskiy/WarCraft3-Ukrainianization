@@ -34,7 +34,8 @@
   translations, otherwise the build skips it).
 
 ## Risks
-- ❓ 1.31.1 in-game acceptance of the rebuilt map is unproven until the owner tests it.
+- First in-game test failed: `wc3map.rebuild_map` produced archives the game cannot read (hash slots, unre-encrypted
+  `(listfile)`/`(attributes)`); fixed + `tests/test_wc3map.py`. ❓ In-game acceptance still needs the owner's repeat test.
 - Upstream UA texts are used as-is (upstream typos remain, e.g. «Оґр!…», «сершу»); quality fixes go to
   `campaign_translations.STRINGS` keyed by the UA fingerprint.
 - `war3map.j` function keys differ between EN and upstream: 9 functions exist only in EN (`Trig_Intro_Cinematic_Actions`,

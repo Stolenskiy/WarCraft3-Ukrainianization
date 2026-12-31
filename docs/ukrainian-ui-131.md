@@ -120,8 +120,9 @@ Map paths (U3b): the third field of every `MissionN` is rewritten from
 (the file name keeps the case of the built pack), but only for maps rebuilt
 for 1.31 by `tools/campaign131.py` (target list `campaign_map_rebuild`, now
 `["prologue01.w3m"]`); every other mission keeps `Campaign\…` (the game's EN
-map). The upstream maps themselves are saved by Reforged and 1.31.1 refuses
-them (owner's test 2026-12-31: empty error dialog), so they are never pointed
+map). The upstream maps are saved by Reforged and use natives 1.31 lacks
+(❓ never tested in game unmodified: the 2026-12-31 empty error dialog came from
+archives broken by our own `rebuild_map`, see `docs/gotchas.md`), so they are never pointed
 at (U3b/U3c in `docs/plans/full-translation.md`). TFT Undead `Mission13`
 points at a `.mdl` cinematic, not a map, and always stays. No file is added to
 `Campaign/`; `Maps/` is untouched (ADR 0008 — only client-side `UI/*.txt`).
