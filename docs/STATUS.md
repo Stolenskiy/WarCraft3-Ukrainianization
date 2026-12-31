@@ -10,7 +10,7 @@ _Оновлено: 2026-12-31_
   покриття без титрів 100% за `tools/check_text_coverage.py` (парсер і відбитки з `tools/contracts.py`), титри — в оригіналі.
 - Повний переклад RoC+TFT (план `docs/plans/full-translation.md`): контракти `make contracts` (baseline лише ID);
   наші `UI/campaignstrings(_exp).txt` і `machelpstrings.txt` (`tools/ui_strings.py`, `data/ui-translations/ui131.json`),
-  гарячі клавіші = EN (0 відхилень). Місії поки з англійських карт гри (`campaign_map_redirect: false`, див. нижче).
+  гарячі клавіші = EN (0 відхилень). Місії — англійські карти гри, крім перебудованих для 1.31 (`campaign_map_rebuild`, див. нижче).
 - feat/text-pack: єдиний `install --target classic-1.31|reforged|legacy --parts text,voice` (текст з найновішого upstream у gitignored кеш, клавіші, FDF 1.31; ADR 0006, `docs/install/`). Reforged/legacy НЕ перевірені.
 - ADR 0005: оригінали — лише `data/local/`; `make refs` (EN з CASC, RU з пакета репаку). Voice bible 4 рас (`docs/voice-bible/`).
 - Студія запису v3 (`tools/studio/`): усі раси, дублі/кошик/undo, вибір для гри, оригінал RU/EN, EQ.
@@ -24,8 +24,8 @@ _Оновлено: 2026-12-31_
 - ШІ-варіанти власним голосом: `make ai-voice UNIT=peon` (Fish S2-Pro, референс — власні дублі) → розділ «ШІ-варіанти»
   на картці (A/B, «Взяти в дублі» → дубль «ШІ»). Пілот Орчатник: 54 варіанти, 16 «чистих»; вигуки слабкі. Деталі — README студії.
 
-- Текст встановлено в гру 2026-12-31 (бекап `<гра>/Backups/ua-text`). Тест: 1.31.1 не відкрила Reforged-збережену карту upstream (порожнє вікно
-  помилки) → перемикач вимкнено; далі U3c (EN-карта 1.31 + UA `.wts`, план `docs/plans/full-translation.md`), потім U6 `_balance`.
+- Текст у грі (бекап `<гра>/Backups/ua-text`). Reforged-карти upstream 1.31.1 не відкриває → U3c: `tools/campaign131.py` (EN-карта 1.31 +
+  UA `.wts`), пілот Пролог чекає тесту власника; далі решта карт, U6 `_balance`. Субтитри: Options → Sound (`Sound/subtitles`).
 ## Далі
 Беклог з пріоритетами — `docs/ROADMAP.md` (далі: UI ШІ-генерації та вибір моделей, зокрема ElevenLabs; чекбокс «Текст» у вікні встановлення).
 

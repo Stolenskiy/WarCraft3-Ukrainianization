@@ -117,14 +117,13 @@ rest of each line, comments, CRLF and BOM stay byte-identical to the template.
 
 Map paths (U3b): the third field of every `MissionN` is rewritten from
 `Campaign\…w3m|x` to `classic\roc\<file>.w3m` / `classic\tft\<file>.w3x`
-(the file name keeps the case of the built pack), but only when that map is
-in the built pack (full install). All 42 RoC and 37 TFT missions are
-redirected; TFT Undead `Mission13` points at
-`Doodads\Cinematic\ArthasIllidanFight\ArthasIllidanFight.mdl`, not a map, so
-it stays. Switch: set `"campaign_map_redirect": false` in the target config
-to keep the original `Campaign\…` paths. Default is now `false`: the owner's
-2026-12-31 test showed an empty error dialog on the upstream (Reforged-saved)
-Prologue map; fallback U3c in `docs/plans/full-translation.md`. No file is added to
+(the file name keeps the case of the built pack), but only for maps rebuilt
+for 1.31 by `tools/campaign131.py` (target list `campaign_map_rebuild`, now
+`["prologue01.w3m"]`); every other mission keeps `Campaign\…` (the game's EN
+map). The upstream maps themselves are saved by Reforged and 1.31.1 refuses
+them (owner's test 2026-12-31: empty error dialog), so they are never pointed
+at (U3b/U3c in `docs/plans/full-translation.md`). TFT Undead `Mission13`
+points at a `.mdl` cinematic, not a map, and always stays. No file is added to
 `Campaign/`; `Maps/` is untouched (ADR 0008 — only client-side `UI/*.txt`).
 
 Kept in the contracts baseline on purpose: `Background` and `AmbientSound`
