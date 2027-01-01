@@ -41,6 +41,8 @@ Current text work: `docs/plans/full-translation.md`.
 | File | Purpose | Run | Tests |
 |---|---|---|---|
 | `tools/install_voices.py` | Plan/apply/uninstall selected takes from `game-files/` into the game root; unit-symlink materialization, backup, manifest. | `make install-voices [APPLY=1]`, `make uninstall-voices` | `tests/test_install_voices.py`, `tests/test_game_root_api.py` |
+| `tools/skins.py` | Skin packs in the game: reconcile to an ordered list of packs (last wins), restore originals. Symlinked files and nested symlinked folders, backup + intent manifest in `Backups/ua-skins/`, rollback, recovery after a killed process, folders shared with the text/voice installers (`_tidy` hands over their `materialized` record). Library for the launcher. | `skins.plan/apply/uninstall` | `tests/test_skins.py` |
+| `tools/skinpack.py` | Skin packs in the data home (`skins/<id>/`): import of an untrusted folder or `.zip` (allow-list of extensions and game folders, safe names, size limits), list, conflicts, trash. Library, re-exported by `tools/skins.py`. | `skins.import_pack` | `tests/test_skins.py` |
 | `tools/voices.py` | Community packs in `voices/<author>/`: publish own `game-files/`, voice choice, FLAC→wav decode; no studio import. | `make publish-voice AUTHOR=<nick> CONSENT=1` | `tests/test_voices.py` |
 | `tools/gameconf.py` | Single source for the game root (env › `data/local/settings.json` › autodetect). Library, imported by doctor, installers, casc_read, build_refs, studio. | `make game-root [GAME=…]` | `tests/test_gameconf.py`, `tests/test_game_root_api.py` |
 | `tools/opener.py` | Open a folder in the OS file manager (studio `/api/open-dir`). Library. | — | `tests/test_windows.py` |
