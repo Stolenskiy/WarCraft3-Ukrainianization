@@ -85,6 +85,17 @@ def test_import_messy_zip_finds_root_metadata_and_lists_skipped(world):
     assert skins.packs(root) == [p]                                                       # перелік після імпорту той самий
 
 
+def test_import_modular_pack_paths_start_after_payload(world):
+    """Набір моделей Reforged із репаку: назви модулів Buildings і Environment збігаються з теками гри."""
+    root, _, tmp = world
+    p = skins.import_pack(root, put(tmp / "Reforged Models", {
+        "Modules/Buildings/Payload/Buildings/human/farm/farm.mdx": b"1", "Modules/Buildings/Payload/Units/x.blp": b"2",
+        "Modules/Environment/Payload/Doodads/tree.mdx": b"3", "Modules/Environment/Payload/TerrainArt/CliffTypes.slk": b"slk",
+        "Modules/Shared/Payload/Textures/s.blp": b"4", "Modules/Buildings/Category.json": b"{}"}))
+    assert set(skinpack.pack_files(root, p["id"])) == {"Buildings/human/farm/farm.mdx", "Units/x.blp", "Doodads/tree.mdx", "Textures/s.blp"}
+    assert {s["rel"].rsplit("/", 1)[-1] for s in p["skipped"]} == {"CliffTypes.slk", "Category.json"}
+
+
 def test_import_variants_w3mod_folder_named_units_and_default_title(world):
     root, _, tmp = world
     p = skins.import_pack(root, mkzip(tmp / "Мій скін.zip", {

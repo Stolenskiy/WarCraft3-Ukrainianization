@@ -28,7 +28,7 @@ EXTS = (".blp", ".dds", ".tga", *MODELS)
 # Теки гри з графікою (перелік — із CASC 1.31). PathTextures тут немає навмисно: ці .tga задають прохідність, тобто ігрові дані.
 TOPS = frozenset(("abilities", "buildings", "doodads", "environment", "objects", "replaceabletextures", "sharedmodels",
                   "terrainart", "textures", "ui", "units"))
-MAX_FILES, MAX_BYTES, MAX_REL = 20_000, 2 * 1024**3, 200
+MAX_FILES, MAX_BYTES, MAX_REL = 40_000, 6 * 1024**3, 200   # повний набір моделей Reforged для 1.31 — 11 тис. файлів, 3,4 ГБ
 MAX_SKIPPED = 200                                          # стільки пропущених показуємо; решта — одним рядком
 MPQ, ARCHIVES, IMAGES = (".mpq", ".w3x", ".w3m"), (".zip", ".rar", ".7z"), (".png", ".jpg", ".jpeg", ".bmp", ".psd", ".gif")
 PREVIEWS = {"preview.png": b"\x89PNG\r\n\x1a\n", "preview.jpg": b"\xff\xd8\xff", "preview.jpeg": b"\xff\xd8\xff"}
@@ -112,7 +112,11 @@ def select(entries: list[tuple[str, object]], title: str) -> tuple[dict[str, obj
     split = [(n, [unicodedata.normalize("NFC", p) for p in ps], s) for n, ps, s in split if ps and not JUNK.search("/".join(ps))]
 
     def top_of(parts: list[str]) -> int | None:
-        return next((i for i, p in enumerate(parts[:-1]) if p.lower() in TOPS), None)
+        """Перша відома тека гри. У модульних пакетах («Modules/Buildings/Payload/Units/…») назва модуля схожа на теку гри,
+        а справжні шляхи починаються після Payload."""
+        low = [p.lower() for p in parts[:-1]]
+        start = low.index("payload") + 1 if "payload" in low else 0
+        return next((i for i, p in enumerate(low) if i >= start and p in TOPS), None)
     if title.lower() in TOPS and not any(top_of(ps) is not None for _, ps, _ in split):   # обрали саму теку Units
         split = [(n, [title, *ps], s) for n, ps, s in split]
     skipped, groups = [], {}
