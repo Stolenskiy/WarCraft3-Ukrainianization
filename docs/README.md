@@ -32,6 +32,7 @@ Status: **reference** (current), **runbook**, **ADR**, **plan — active / done*
 | [runbooks/add-catalog.md](runbooks/add-catalog.md) | runbook | Add a line source / catalog (race, mission, building) |
 | [runbooks/add-processing-step.md](runbooks/add-processing-step.md) | runbook | Add an ffmpeg step to the export chain |
 | [runbooks/release-voice-pack.md](runbooks/release-voice-pack.md) | runbook | Publish or review a community voice pack |
+| [runbooks/translate-campaign-missions.md](runbooks/translate-campaign-missions.md) | runbook | Ukrainian text in RoC/TFT missions: how it works, mistakes already made, checks |
 | [runbooks/studio-e2e-test.md](runbooks/studio-e2e-test.md) | runbook | Write/debug a Chrome UI test of the studio |
 
 ## ADRs (`docs/decisions/`)
@@ -46,11 +47,13 @@ Status: **reference** (current), **runbook**, **ADR**, **plan — active / done*
 | [0006-text-pack-sourcing.md](decisions/0006-text-pack-sourcing.md) | ADR — accepted | Ukrainian text: source, licence, newest upstream |
 | [0007-ai-lines-license.md](decisions/0007-ai-lines-license.md) | ADR — accepted | AI lines CC BY-NC 4.0, live recordings CC BY 4.0 |
 | [0008-lan-compatibility-client-side-only.md](decisions/0008-lan-compatibility-client-side-only.md) | ADR — accepted | Client-side-only localization: LAN play never breaks |
+| [0009-launcher.md](decisions/0009-launcher.md) | ADR — accepted | Player launcher: packaged desktop app over the existing tools |
 
 ## Plans (`docs/plans/`)
 
 | Doc | Status | What it is |
 |---|---|---|
+| [plans/launcher.md](plans/launcher.md) | plan — active (`feat/launcher`) | Player launcher: layout, HTTP contract, skins interface |
 | [plans/full-translation.md](plans/full-translation.md) | plan — active (`feat/full-translation`) | Full RoC + TFT translation, units U0–U9 |
 | [plans/ai-studio-ui.md](plans/ai-studio-ui.md) | plan — done, uk (UI done; follow-ups in ROADMAP) | AI generation UI, `/api/ai/*` routes, adopt/auto-pick |
 | [plans/game-path-ui.md](plans/game-path-ui.md) | plan — done, uk (`routes/gameroot.py`, `web/js/gameroot.js`) | Game folder field in the studio |
@@ -76,6 +79,7 @@ the campaign screen reads `UI/campaignstrings.txt` from CASC (English), loose `c
 | Doc | Status | What it is |
 |---|---|---|
 | [CONTRIBUTING.md](CONTRIBUTING.md) | player-facing (uk) | How to contribute, voice packs, «Для AI-агентів» section |
+| [install/launcher.md](install/launcher.md) | player-facing (uk) | Launcher app for players: download, first start past Gatekeeper/SmartScreen, data folders, undo and removal |
 | [install/classic-1.31.md](install/classic-1.31.md) | player-facing (uk) | Install on Classic 1.31 — supported, tested on the macOS repack |
 | [install/reforged.md](install/reforged.md) | player-facing (uk) | Install on Reforged 1.32+ — experimental, untested on a real client |
 | [install/legacy.md](install/legacy.md) | player-facing (uk) | Install on classic MPQ clients 1.26–1.29 — experimental, untested |

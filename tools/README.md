@@ -5,6 +5,7 @@ it, and which tests cover it. Module docstrings hold the detail; this map only a
 points and pitfalls. Packages have their own maps:
 - `tools/studio/README.md` — recording studio (stdlib server + vanilla JS UI, data on disk, modules, traps).
 - `tools/aistudio/README.md` — AI studio backend (engines, queues, enhancement).
+- `tools/launcher/README.md` — desktop launcher for players (threads, lifetime, how to add an endpoint).
 
 Rules (ADRs, hard boundaries) live in `docs/decisions/` and `docs/contracts.md`; they are linked here, not repeated.
 Current text work: `docs/plans/full-translation.md`.
@@ -13,6 +14,7 @@ Current text work: `docs/plans/full-translation.md`.
 - Text pack pipeline
 - Installers and game path
 - Game originals and transcripts
+- Launcher
 - Repo checks
 - AI CLI and workers
 - Archive, legacy, PoC
@@ -26,8 +28,8 @@ Current text work: `docs/plans/full-translation.md`.
 | `tools/textpack.py` | Fetch upstream text (warcraft-in-ua) into the gitignored cache; hotkey markers (`add_hotkey_markers`); FDF 1.31 from the user's own game files; `build()` into the build cache. Library. | via `make install-text` (dry run builds) | `tests/test_textpack.py`, `tests/test_install_pack.py` |
 | `tools/text_overrides.py` | Our edits over upstream `Units/*.txt` (`replace`/`append`/`set`/`remove`/`split_at`/`unique`, applied per level), tables in `data/text-overrides/`. Library. | via textpack `build` | `tests/test_text_overrides.py` |
 | `tools/campaign_translations.py` | Our UA strings for campaign maps, keyed by EN-text sha1 fingerprint; patches `war3map.wts` through `wc3map`. Library. | via `build`, coverage, contracts | `tests/test_campaign_translations.py` |
-| `tools/ui_strings.py` | Our UA `UI/campaignstrings(_exp).txt` and `UI/machelpstrings.txt` built from the game's EN template (table `data/ui-translations/ui131.json`); mission paths stay as in the template. Library. | via textpack `build` | `tests/test_ui_strings.py`, `tests/test_campaign131.py` |
-| `tools/campaign131.py` | Rebuild a Classic 1.31 campaign map: EN game original (container, terrain, objects, script untouched) + Ukrainian `war3map.wts` paired from the upstream map (w3i by position; `war3map.j` function name + order; numeric table `data/campaign-131/pairs.json`; same STRING id; own `campaign_translations.STRINGS`; twin text; literal w3i fields via `patch_w3i`); refuses visible EN left. Library + CLI. | `.venv/bin/python -I tools/campaign131.py prologue01.w3m [--en … --ua … --out …]` (no make target) | `tests/test_campaign131.py` |
+| `tools/ui_strings.py` | Our UA `UI/campaignstrings(_exp).txt` and `UI/machelpstrings.txt` built from the game's EN template (table `data/ui-translations/ui131.json`); paths of the missions we built → `classic\roc|tft\…`. Library. | via textpack `build` | `tests/test_ui_strings.py`, `tests/test_campaign131.py` |
+| `tools/campaign131.py` | Rebuild a Classic 1.31 campaign map: EN game original (container, terrain, objects untouched; in the script only the next-mission path, `retarget`) + Ukrainian `war3map.wts` paired from the upstream map (w3i by position; `war3map.j` function name + order; numeric table `data/campaign-131/pairs.json`; same STRING id; own `campaign_translations.STRINGS`; twin text; literal w3i fields via `patch_w3i`); refuses visible EN left. Library + CLI. | `.venv/bin/python -I tools/campaign131.py prologue01.w3m [--en … --ua … --out …]` (no make target) | `tests/test_campaign131.py` |
 | `tools/repack_merge.py` | Merge balance-patch (`WC3Patcher`) Units strings at build; glossary in `data/text-overrides/repack-glossary.json`. Library. | via `build` | `tests/test_repack_merge.py` |
 | `tools/fdf_strings.py` | Extract/patch `id → value` entries in `.fdf` string files. CLI + library. | `.venv/bin/python -I tools/fdf_strings.py extract FILE OUT.json` (no make target) | `tests/test_textpack.py` |
 | `tools/wc3map.py` | MPQ v1 reader/writer for `.w3m`/`.w3x`, plus `w3i`/`wts` parsing helpers. Library. | imported by campaign_translations, coverage, contracts | `tests/test_wc3map.py`, `tests/test_pkware.py`, `tests/test_campaign_translations.py` |
@@ -41,6 +43,8 @@ Current text work: `docs/plans/full-translation.md`.
 | File | Purpose | Run | Tests |
 |---|---|---|---|
 | `tools/install_voices.py` | Plan/apply/uninstall selected takes from `game-files/` into the game root; unit-symlink materialization, backup, manifest. | `make install-voices [APPLY=1]`, `make uninstall-voices` | `tests/test_install_voices.py`, `tests/test_game_root_api.py` |
+| `tools/skins.py` | Skin packs in the game: reconcile to an ordered list of packs (last wins), restore originals. Symlinked files and nested symlinked folders, backup + intent manifest in `Backups/ua-skins/`, rollback, recovery after a killed process, folders shared with the text/voice installers (`_tidy` hands over their `materialized` record). Library for the launcher. | `skins.plan/apply/uninstall` | `tests/test_skins.py` |
+| `tools/skinpack.py` | Skin packs in the data home (`skins/<id>/`): import of an untrusted folder or `.zip` (allow-list of extensions and game folders, safe names, size limits), list, conflicts, removal. Library, re-exported by `tools/skins.py`. | `skins.import_pack` | `tests/test_skins.py` |
 | `tools/voices.py` | Community packs in `voices/<author>/`: publish own `game-files/`, voice choice, FLAC→wav decode; no studio import. | `make publish-voice AUTHOR=<nick> CONSENT=1` | `tests/test_voices.py` |
 | `tools/gameconf.py` | Single source for the game root (env › `data/local/settings.json` › autodetect). Library, imported by doctor, installers, casc_read, build_refs, studio. | `make game-root [GAME=…]` | `tests/test_gameconf.py`, `tests/test_game_root_api.py` |
 | `tools/opener.py` | Open a folder in the OS file manager (studio `/api/open-dir`). Library. | — | `tests/test_windows.py` |
@@ -56,6 +60,22 @@ Current text work: `docs/plans/full-translation.md`.
 | `tools/split_transcripts.py` | Split originals: texts to gitignored `data/local/`, durations only in tracked `data/transcripts-*.json` (ADR 0005). | `make transcripts-local` | `tests/test_split_transcripts.py` |
 | `tools/check_glyphs.py` | Check that TTF fonts cover every character in `fdf_strings.py` extract JSON (needs fonttools). | `.venv/bin/python -I tools/check_glyphs.py FONT… STRINGS.json…` | no test |
 
+## Launcher
+
+Package `tools/launcher/`; HTTP contract in `docs/plans/launcher.md`. Tests share `tests/launcher_fakes.py` (fake game, upstream, skins).
+
+| File | Purpose | Run | Tests |
+|---|---|---|---|
+| `tools/launcher/app.py` | `main(argv)`: modes (window, browser, `--no-window`, `--smoke`), single instance, lifetime. | `make launcher`; `.venv/bin/python -I tools/run.py launcher [--no-window] [--port N] [--smoke]` | `tests/test_launcher_system.py` |
+| `tools/launcher/server.py`, `tools/launcher/api.py` | Loopback HTTP server (Host/Origin/`X-Launcher` checks, static files, `/api/alive`) and the route table. | via app | `tests/test_launcher_api.py` |
+| `tools/launcher/service.py`, `tools/launcher/skins_svc.py` | State, refusals and actions behind the routes; the skins part. | via api | `tests/test_launcher_api.py` |
+| `tools/launcher/unfinished.py` | Marker of a game write that was cut off (power loss, crash): the page offers to finish or undo it. | via service | `tests/test_launcher_install.py` |
+| `tools/launcher/jobs.py` | One background job at a time: progress, cancel, `ready` plans. | via service | `tests/test_launcher_api.py`, `tests/test_launcher_install.py` |
+| `tools/launcher/install.py`, `tools/launcher/downloads.py` | Plan/apply/uninstall over `install_pack`, `install_voices`, `skins`; MB progress and cancel of the text download. | via service | `tests/test_launcher_install.py` |
+| `tools/launcher/game.py`, `tools/launcher/system.py` | Game flavor, write probe, running process; OS actions («Allow Local Files», launch, administrator rights). | via service | `tests/test_launcher_system.py` |
+| `tools/launcher/window.py`, `tools/launcher/dialogs.py` | pywebview window with its close question; file dialogs without pywebview. | via app | `tests/test_launcher_system.py` |
+| `tools/launcher/studio_ctl.py`, `tools/launcher/instance.py`, `tools/launcher/errors.py` | Studio in the same process and the originals job; lock file of the running launcher; exceptions → Ukrainian text for the player. | via service, app | `tests/test_launcher_system.py` |
+
 ## Repo checks
 
 | File | Purpose | Run | Tests |
@@ -63,7 +83,7 @@ Current text work: `docs/plans/full-translation.md`.
 | `tools/guard_no_audio.py` | Fails if tracked/indexed files contain audio, game resources, upstream/Blizzard text or secrets. | `make guard`, `.githooks/pre-commit` | `tests/test_guard_no_audio.py` |
 | `tools/check_voices.py` | Validate `voices/<author>/` packs: manifest, license, FLAC format, no original audio. | `make check-voices` | `tests/test_voices.py`, `tests/test_guard_no_audio.py` |
 | `tools/doctor.py` | Environment report (python 3.11/uv, ffmpeg, node, Chrome) with install hints; runs on system python before setup. | `make doctor` | `tests/test_doctor.py`, `tests/test_windows.py` |
-| `tools/jscheck.mjs` | Syntax-check every ES module in `tools/studio/web/js/` with `node --check`. | lint step of `.venv/bin/python -I tools/run.py verify` / `check`; `make lint` uses its own node loop | `tests/test_run.py` |
+| `tools/jscheck.mjs` | Syntax-check every ES module in `tools/studio/web/js/` and `tools/launcher/web/js/` with `node --check`. | lint step of `.venv/bin/python -I tools/run.py verify` / `check`; `make lint` uses its own node loop | `tests/test_run.py` |
 
 ## AI CLI and workers
 
@@ -93,7 +113,7 @@ data/targets/<id>.json  +  own game files (casc_read → data/local/cache/own/ F
   └─ textpack.build:
        Units/*.txt        hotkey markers → text_overrides.apply → repack_merge.merge (if WC3Patcher in game)
        UI/framedef/*.fdf  build_fdf131 (values upstream, ids/order own FDF; fdf_strings.patch, fdf131 overrides)
-       classic/{roc,tft}  target key `campaign_map_rebuild` (1.31): campaign131.build_map → Campaign/[FrozenThrone/]
+       classic/{roc,tft}  target key `campaign_map_rebuild` (1.31): campaign131.build_map, then retarget (menu + script paths)
                           (repack's map or EN original from own-en/CASC + UA wts from upstream; credits skipped);
                           other targets: campaign_translations.patch_map → wc3map
   → data/local/cache/build/<id>/            (build writes only here, never into the game)
@@ -111,6 +131,6 @@ install_pack.py         load_target → get_upstream → build → lan_forbidden
 - `textpack.py` reads upstream through the GitHub API without a token: GitHub allows 60 unauthenticated requests per hour.
 - Classic 1.31 campaign maps are rebuilt from the game's own map; a map that cannot be rebuilt completely (no EN map, any visible
   English string left) is not installed, so the game opens its original. EN containers: the repack's fixed maps in the game's
-  `Campaign/` win over CASC; after our install they are read from `Backups/ua-text/originals/` (`textpack.en_map_for`).
+  `Campaign/` win over CASC (`textpack.en_map_for`). Maps install into `classic/`, not `Campaign/` (`docs/gotchas.md`).
 - `make verify` runs only the explicit test groups `CORE_TESTS_A..D` (Makefile, mirrored in `tools/run.py`, checked by `tests/test_run.py`);
   any other `tests/test_*.py` file runs only in `make test` / `make check`.

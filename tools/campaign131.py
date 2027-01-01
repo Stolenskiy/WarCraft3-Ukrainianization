@@ -3,8 +3,10 @@
 
 Upstream-карти (warcraft-in-ua) перезбережені Reforged (w3i v31, editor 6109, у war3map.j нативи, яких у 1.31 немає;
 чи відкриє їх 1.31.1 без змін, не з'ясовано). Тут беремо власну 1.31 EN-карту гри
-(контейнер, рельєф, об'єкти, скрипт — без змін: LAN-сумісність, ADR 0008) і міняємо лише тексти:
-war3map.wts та, де поле w3i літеральне (не TRIGSTR), war3map.w3i через wc3map.patch_w3i.
+(контейнер, рельєф, об'єкти — без змін: LAN-сумісність, ADR 0008) і міняємо лише тексти:
+war3map.wts та, де поле w3i літеральне (не TRIGSTR), war3map.w3i через wc3map.patch_w3i. У скрипті retarget міняє
+тільки шлях наступної карти `Campaign\\…` → `classic\\roc|tft\\…`: за шляхом `Campaign\\…` 1.31.1 відкриває EN-карту з CASC,
+а не файл у теці гри (тест власника 2027-01-01).
 
 Звідки українські тексти (порядок зіставлення):
   1. w3i — поля за позицією: TRIGSTR-посилання war3map.w3i у порядку байтів, EN[i] → UA[i];
@@ -346,6 +348,42 @@ def build_map(en_path, ua_path, out_path) -> dict:
     summary.update({"overrides": sorted(overrides), "w3i_version": wc3map.parse_w3i(en.w3i_raw)["version"],
                     "out": str(out_path)})
     return summary
+
+
+# ------------------------------------------------------------------ перехід між місіями
+NEXT_RE = re.compile(rb'"Campaign\\\\(FrozenThrone\\\\)?([^"\\]*)"', re.I)
+LITERAL_RE = re.compile(rb'"([A-Za-z0-9_]+)"')
+
+
+def retarget_script(j: bytes, built: dict[str, str], known: set[str]) -> tuple[bytes, int]:
+    """Шляхи наступних місій у war3map.j → наші карти. built: {файл: `classic/<roc|tft>/<файл>`} — зібрані; known — усі
+    місії кампаній. Незібрана місія й титри лишаються на `Campaign\\…`. Голий префікс теки (TFT, кампанія Рексара: шлях
+    складається з префікса, імені й розширення) міняємо, лише коли зібрано всі місії, названі в цьому скрипті."""
+    named = {m.decode("ascii").lower() + ext for m in LITERAL_RE.findall(j) for ext in (".w3m", ".w3x")} & known
+    n = 0
+
+    def repl(m: re.Match) -> bytes:
+        nonlocal n
+        name = m.group(2).decode("latin-1").lower()
+        if name:
+            rel = built.get(name)
+        else:
+            rel = f"classic/{'tft' if m.group(1) else 'roc'}/" if named and named <= built.keys() else None
+        if rel is None:
+            return m.group(0)
+        n += 1
+        return b'"' + rel.replace("/", "\\\\").encode("latin-1") + b'"'
+
+    return NEXT_RE.sub(repl, j), n
+
+
+def retarget(path, built: dict[str, str], known: set[str]) -> int:
+    """Переписує шляхи наступних місій у вже зібраній карті; повертає кількість замін."""
+    path = Path(path)
+    j, n = retarget_script(wc3map.MapArchive(str(path)).read_file("war3map.j"), built, known)
+    if n:
+        path.write_bytes(wc3map.rebuild_map(str(path), {"war3map.j": j})[0])
+    return n
 
 
 # ------------------------------------------------------------------ CLI

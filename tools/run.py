@@ -7,6 +7,7 @@
   check                   verify + усі тести з Chrome і покриттям (те, що робить CI)
   test                    усі тести з покриттям
   studio [--port N] [--no-browser]
+  launcher [--no-window] [--port N] [--smoke]   вікно для гравця: українізація, озвучка, скіни, студія кнопками
   install-voices [--apply]    план або встановлення голосів у гру;  uninstall-voices
   install-all [--game ШЛЯХ] [--yes]   для гравця: уся локалізація Classic 1.31 однією командою (план, одне питання, встановлення)
   install --target classic-1.31|reforged|legacy --parts text,voice [--full] [--ref SHA] [--apply]   текст + голос (план за замовчуванням)
@@ -16,6 +17,7 @@
   game-root [ШЛЯХ]        показати або зберегти теку гри (data/local/settings.json)
   ai-generate --line К/Г/Р [--params JSON] | ai-setup [--accept-license] | ai-status | ai-consent --accept   ШІ-студія
   enhance-setup           ШІ-очищення дублів (Sidon, MIT): .venv-enhance + модель ≈ 290 МБ
+  launcher-app [--ffmpeg ТЕКА]   зібрати лаунчер для гравців під цю ОС і перевірити артефакт (dist-launcher/*.zip; потрібен uv)
   docker [аргументи]      `docker compose up --build` (студія в контейнері, http://127.0.0.1:8765)
 
 Лише stdlib. Команди — ті самі Python-скрипти/pytest, що й у Makefile; інтерпретатор — .venv (bin або Scripts).
@@ -34,10 +36,12 @@ sys.path.insert(0, str(HERE))   # `python -I` не додає теку скри�
 ROOT = HERE.parent
 
 # Must match the Makefile (CORE_TESTS_A..D) — checked by tests/test_run.py. Four groups keep verify under 20 s.
-CORE_TESTS_A = ["tests/test_studio_core.py", "tests/test_eq.py", "tests/test_install_voices.py", "tests/test_docs_sync.py"]
-CORE_TESTS_B = ["tests/test_studio_proc.py", "tests/test_ai_autofit.py", "tests/test_character.py"]
+CORE_TESTS_A = ["tests/test_studio_core.py", "tests/test_eq.py", "tests/test_install_voices.py", "tests/test_docs_sync.py",
+                "tests/test_launcher_system.py", "tests/test_launcher_api.py"]
+CORE_TESTS_B = ["tests/test_studio_proc.py", "tests/test_ai_autofit.py", "tests/test_character.py", "tests/test_skins.py"]
 CORE_TESTS_D = ["tests/test_voices.py", "tests/test_guard_no_audio.py", "tests/test_doctor.py", "tests/test_game_root_api.py",
-                "tests/test_module_maps.py", "tests/test_docs_index.py"]
+                "tests/test_module_maps.py", "tests/test_docs_index.py",
+                "tests/test_launcher_install.py", "tests/test_launcher_build.py"]
 # нове (кросплатформа) — теж швидке, входить у verify
 CORE_TESTS_C = ["tests/test_gameconf.py", "tests/test_windows.py", "tests/test_run.py",
                 "tests/test_textpack.py", "tests/test_text_overrides.py", "tests/test_repack_merge.py", "tests/test_install_pack.py",
@@ -175,6 +179,11 @@ def cmd_studio(a) -> int:
     return _call([*py(), "tools/record_studio.py", *extra])
 
 
+def cmd_launcher(a) -> int:
+    extra = [*(["--no-window"] if a.no_window else []), *(["--port", str(a.port)] if a.port else []), *(["--smoke"] if a.smoke else [])]
+    return _call([*py(), "tools/launcher/app.py", *extra])
+
+
 def cmd_install(a) -> int:
     return _call([*py(), "tools/install_voices.py", *(["--apply"] if a.apply else [])])
 
@@ -239,6 +248,11 @@ def cmd_ai(a) -> int:     # лише для --help; справжній розб�
     return _call([*py(), "tools/ai_cli.py", a.cmd[3:]])
 
 
+def cmd_launcher_app(a) -> int:
+    return _steps([*py(), "packaging/launcher/build.py", *(["--ffmpeg", a.ffmpeg] if a.ffmpeg else [])],
+                  [*py(), "packaging/launcher/smoke.py"])
+
+
 def cmd_docker(a) -> int:
     if not shutil.which("docker"):
         print("Docker не знайдено. Встановіть Docker Desktop (або docker engine + compose plugin) і запустіть його.")
@@ -269,6 +283,10 @@ def build_parser() -> argparse.ArgumentParser:
     s = add("studio", cmd_studio, "студія запису")
     s.add_argument("--port", type=int)
     s.add_argument("--no-browser", action="store_true")
+    s = add("launcher", cmd_launcher, "лаунчер для гравця (без pywebview — у браузері)")
+    s.add_argument("--no-window", action="store_true", help="лише сервер")
+    s.add_argument("--port", type=int)
+    s.add_argument("--smoke", action="store_true", help="самоперевірка без екрана")
     add("install-voices", cmd_install, "голоси в гру (план; --apply — встановити)").add_argument("--apply", action="store_true")
     add("uninstall-voices", cmd_uninstall, "відкат встановлених голосів")
     q = add("install-all", cmd_install_all, "для гравця: уся локалізація Classic 1.31 (текст, кампанії, голос) однією командою")
@@ -296,6 +314,7 @@ def build_parser() -> argparse.ArgumentParser:
                     ("ai-status", "готовність ШІ-студії"), ("ai-consent", "згода «це мій власний голос» (--accept)"),
                     ("enhance-setup", "ШІ-очищення дублів (Sidon, MIT): venv + модель ≈ 290 МБ")):
         add(name, cmd_ai, h)
+    add("launcher-app", cmd_launcher_app, "зібрати лаунчер для гравців (dist-launcher/)").add_argument("--ffmpeg")
     add("docker", cmd_docker, "студія в Docker").add_argument("args", nargs="*")
     return ap
 

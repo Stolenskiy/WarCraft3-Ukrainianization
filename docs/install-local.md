@@ -64,7 +64,7 @@ reg query "HKCU\Software\Blizzard Entertainment\Warcraft III" /v "Allow Local Fi
 melee-карти **лишаються оригінальними** й у `Maps/` нічого не кладемо
 (ADR `docs/decisions/0008-lan-compatibility-client-side-only.md`). Якщо в `Maps/`
 лишились пропатчені карти зі старих версій — видаліть їх (крім `Community/`).
-Кампанійні карти (`Campaign/`, `Campaign/FrozenThrone/`) — одиночна гра, їх переклад мережі не заважає.
+Кампанійні карти (`classic/roc/`, `classic/tft/`) — одиночна гра, їх переклад мережі не заважає.
 
 ### Перевірка
 

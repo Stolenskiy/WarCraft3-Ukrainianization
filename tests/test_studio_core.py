@@ -59,7 +59,7 @@ def test_missing_local_texts_show_placeholder(svc):
     loc.rename(bak)
     try:
         by = {ln.id: svc.line_json("units-orc", "peon", ln) for ln in svc.lines("units-orc", "peon")}
-        assert "make transcripts-local" in by["peonyes1.wav"]["ru"] and "make transcribe" in by["peonyes1.wav"]["ru"]
+        assert by["peonyes1.wav"]["ru"] == "(тексту оригіналу немає — орієнтуйтеся на звук)"
         assert by["peonyes1.wav"]["ru_dur"] == 0.8 and by["peonyes1.wav"]["ua"]
     finally:
         bak.rename(loc)

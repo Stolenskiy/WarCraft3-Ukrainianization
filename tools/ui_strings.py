@@ -8,8 +8,8 @@
 полів і решта полів — без змін); решта рядків (коментарі, порожні, BOM, CRLF/LF, останній рядок без
 переводу рядка) — байт у байт із шаблону.
 
-Шляхи місій (третє поле MissionN) — як у шаблоні: українські карти лягають у ту саму `Campaign/…`
-(tools/campaign131.py), бо скрипти карт відкривають наступну місію саме за цими шляхами.
+Шляхи місій (третє поле MissionN): зібрана українська карта (`maps`) — `classic\\roc|tft\\<файл>`, решта — як у шаблоні
+(`Campaign\\…`: за цим шляхом 1.31.1 відкриває EN-карту з CASC, а не файл у теці гри).
 """
 from __future__ import annotations
 
@@ -64,10 +64,10 @@ def _write(path: Path, text: str, bom: bool) -> None:
     path.write_bytes((b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8"))
 
 
-def build_campaign(template: Path, table: dict[str, dict[str, list[str]]], out: Path) -> dict:
-    """campaignstrings(_exp).txt: шаблон EN + таблиця {секція: {ключ: [поле, …]}}."""
+def build_campaign(template: Path, table: dict[str, dict[str, list[str]]], out: Path, maps: dict[str, str] | None = None) -> dict:
+    """campaignstrings(_exp).txt: шаблон EN + таблиця {секція: {ключ: [поле, …]}}; maps — {файл: `classic/<roc|tft>/<файл>`}."""
     text, bom = _read(template)
-    st = {"values": 0, "fields": 0, "unused": [], "mismatch": [], "missions": 0}
+    st = {"values": 0, "fields": 0, "unused": [], "mismatch": [], "missions": 0, "redirected": 0}
     used, sec, lines = set(), None, []
     for line in _lines(text):
         body = line.rstrip("\r\n")
@@ -89,6 +89,10 @@ def build_campaign(template: Path, table: dict[str, dict[str, list[str]]], out: 
                     st["fields"] += len(row)
             if MISSION_RE.match(key) and len(fields) >= 3:
                 st["missions"] += 1
+                rel = (maps or {}).get(fields[2].strip().strip('"').replace("\\", "/").rsplit("/", 1)[-1].lower())
+                if rel:
+                    fields[2] = '"' + rel.replace("/", "\\") + '"'
+                    st["redirected"] += 1
             body = f"{body[:km.start(3)]}{','.join(fields)}"
         lines.append(body + end)
     st["unused"] = [f"[{s}] {k}" for s, ks in table.items() for k in ks if (s, k) not in used]

@@ -30,3 +30,6 @@ Moved from CLAUDE.md. Add a new pitfall here as one bullet (with a pointer to th
   `mpq_hash(name, TABLE_INDEX)`, not from the stored name hashes (keep the original table); `(listfile)`/`(attributes)` are encrypted with an
   offset-dependent key (moving = re-encrypting). Symptom in 1.31.1: an empty error dialog, then a dark screen. Check with `wc3map.find_block`
   (looks up like the game); independent check — StormLib.
+- Loose campaign maps (1.31.1 repack): `Campaign\Prologue01.w3m` opened in English with our map lying in `<game>/Campaign/`, while the rebuilt map under
+  `classic\roc\prologue01.w3m` opened in Ukrainian (owner tests 2026-12-31, 2027-01-01). CASC holds `campaign\…` maps and no `classic\…`; that CASC wins for
+  maps, unlike for `Units/*.txt`, is the likely reason ❓. Map scripts hard-code `Campaign\…` for the next mission → `campaign131.retarget`.

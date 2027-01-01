@@ -47,7 +47,8 @@ def lan_forbidden(rel: str) -> str | None:
 
 def write_check(rel: str, game: Path | None = None) -> str:
     """«OK» або «STOP: причина» для ручного запису `rel` у теку гри (скіл game-change):
-    реальний шлях (крізь симлінки) має лишатися в грі, поза Mods/ і Data/, і не порушувати ADR 0008."""
+    реальний шлях (крізь симлінки) має лишатися в грі, поза Mods/ і Data/, і не порушувати ADR 0008.
+    Campaign/ для LAN безпечна, але 1.31.1 звідти наших карт не читає (показує EN): місія туди — помилка."""
     g = Path(os.path.realpath(game or gameconf.get_game_root()))
     real = Path(os.path.realpath(g / rel))
     if real == g or not real.is_relative_to(g):
@@ -55,6 +56,8 @@ def write_check(rel: str, game: Path | None = None) -> str:
     top = real.relative_to(g).parts[0].lower()
     if top in ("mods", "data"):
         return f"STOP: реальний шлях веде в {real.relative_to(g).parts[0]}/ (симлінк?) — {real}"
+    if top == "campaign":
+        return "STOP: карти з Campaign/ гра показує англійською; місії ставить make install-text FULL=1 REF=<tested_ref> у classic/"
     lan = lan_forbidden(real.relative_to(g).as_posix()) or lan_forbidden(Path(rel).as_posix())
     return f"STOP: {lan}" if lan else "OK"
 
@@ -79,14 +82,8 @@ def _load(root: Path) -> dict:
     return m
 
 
-def _put(src: Path, t: Path) -> None:
-    """Копія через сусідній тимчасовий файл + os.replace: обірваний запис не лишає в грі обрізаного файлу."""
-    part = t.with_name(t.name + ".ua-part")
-    try:
-        shutil.copy2(src, part)
-        os.replace(part, t)
-    finally:
-        part.unlink(missing_ok=True)
+CAMPAIGN_MENU = re.compile(r"UI/campaignstrings(_exp)?\.txt$", re.I)
+_put, _is_ours, _keep_original = iv._put, iv._is_ours, iv._keep_original
 
 
 def _save(root: Path, m: dict) -> None:
@@ -94,25 +91,7 @@ def _save(root: Path, m: dict) -> None:
     p = root / NS / "manifest.json"
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, p)
-
-
-def _is_ours(info: dict | None, sha: str) -> bool:
-    """Файл у грі — наш: такий, як у маніфесті, або попередня наша версія (`was` — запис, обірваний до заміни файлу)."""
-    return bool(info) and sha in (info["sha256"], info.get("was"))
-
-
-def _keep_original(bdir: Path, rel: str, t: Path) -> None:
-    """Чужий файл → originals/<rel>. Інший оригінал, що вже там лежить, не губимо: originals-old/<rel>.<sha8>."""
-    o = bdir / "originals" / rel
-    if o.is_file():
-        if iv.sha(o) == iv.sha(t):
-            return
-        old = bdir / "originals-old" / f"{rel}.{iv.sha(o)[:8]}"
-        old.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(o, old)
-    o.parent.mkdir(parents=True, exist_ok=True)
-    _put(t, o)
+    iv.replace(tmp, p)
 
 
 def _roll_back(root: Path, undo: list, man: dict, old: dict) -> None:
@@ -149,8 +128,13 @@ def plan_text(root: Path, tree: dict[str, Path]) -> dict:
     man = _load(root)
     out = {"files": [], "skipped": [], "materialize": [], "same": 0}
     seen = set()
+    # легка збірка поверх повної: її меню вело б на англійські карти гри, хоча українські місії лишаються в classic/
+    keep_menu = any(r.startswith("classic/") for r in man["files"]) and not any(r.startswith("classic/") for r in tree)
     for rel0, src in sorted(tree.items()):
         rel = _case_fix(root, rel0)
+        if keep_menu and CAMPAIGN_MENU.match(rel) and (root / rel).is_file() and rel in man["files"]:
+            out["skipped"].append({"rel": rel, "reason": "веде на вже встановлені українські місії — лишаємо"})
+            continue
         lan = lan_forbidden(rel)
         if lan:
             out["skipped"].append({"rel": rel, "reason": lan})
@@ -234,6 +218,7 @@ def apply_text(root: Path, tree: dict[str, Path], meta: dict) -> dict:
         i.pop("was", None)
     man["source"] = meta
     _save(root, man)
+    _retire(root, man, tree, log)
     head = [f"SOURCE upstream {meta.get('repo', textpack.REPO)} commit={meta.get('commit')} variant={meta.get('variant')} "
             f"archive_sha256={meta.get('archive_sha256')} target={meta.get('target')}",
             f"ROLLBACK: python tools/run.py uninstall --target {meta.get('target')} --parts text"]
@@ -241,19 +226,34 @@ def apply_text(root: Path, tree: dict[str, Path], meta: dict) -> dict:
     return {"installed": installed, "unchanged": pl["same"], "skipped": pl["skipped"], "log": log}
 
 
+def _remove(root: Path, rel: str, info: dict, log: list[str]) -> None:
+    """Прибирає наш файл і повертає оригінал із бекапу; змінений не нами — не чіпає."""
+    t, orig = root / rel, root / NS / "originals" / rel
+    if t.is_file() and not t.is_symlink() and _is_ours(info, iv.sha(t)):
+        if info.get("backup") and orig.is_file():
+            _put(orig, t)
+        else:
+            t.unlink()
+        log.append(f"REMOVED {rel}" + (" (original restored)" if info.get("backup") else ""))
+    else:
+        log.append(f"SKIP {rel}: змінений не нами або вже відсутній — не чіпаю")
+
+
+def _retire(root: Path, man: dict, tree: dict[str, Path], log: list[str]) -> None:
+    """31.12.2026 місії 1.31 лягали в Campaign/, звідки гра їх не читає. Коли збірка ставить їх у classic/, повертаємо
+    Campaign/ як було: наші карти прибираємо, оригінали репаку — з бекапу."""
+    if not any(r.startswith("classic/") for r in tree):
+        return
+    for rel in [r for r in man["files"] if r.startswith("Campaign/") and r not in tree]:
+        _remove(root, rel, man["files"].pop(rel), log)
+        _save(root, man)
+
+
 def uninstall_text(root: Path) -> dict:
-    bdir = root / NS
     man = _load(root)
     log: list[str] = []
     for rel, info in sorted(man["files"].items()):
-        t = root / rel
-        if t.is_file() and not t.is_symlink() and _is_ours(info, iv.sha(t)):
-            t.unlink()
-            if info.get("backup") and (bdir / "originals" / rel).is_file():
-                shutil.copy2(bdir / "originals" / rel, t)
-            log.append(f"REMOVED {rel}" + (" (original restored)" if info.get("backup") else ""))
-        else:
-            log.append(f"SKIP {rel}: змінений не нами або вже відсутній — не чіпаю")
+        _remove(root, rel, info, log)
     left = {}
     for lrel, i in sorted(man["materialized"].items(), reverse=True):
         if not iv._unmaterialize(root, lrel, i, log):
@@ -314,7 +314,7 @@ def run(target_id: str, parts: list[str], *, apply: bool = False, full: bool = F
                 out("  кампанії не входять у легкий варіант — додайте --full (або run.py install-all)")
             if c131:
                 by = {k: sum(r["by_method"][k] for r in c131.values()) for k in campaign131.METHODS}
-                out(f"  місії 1.31 у Campaign/: карт {len(c131)}, рядків перекладено {sum(r['translated'] for r in c131.values())} "
+                out(f"  місії 1.31 у classic/: карт {len(c131)}, шляхів між місіями {sum(r.get('next', 0) for r in c131.values())}, рядків перекладено {sum(r['translated'] for r in c131.values())} "
                     f"({', '.join(f'{k} {v}' for k, v in by.items())})")
                 for rel, r in sorted(c131.items()):
                     for w in r["warnings"]:
@@ -325,7 +325,7 @@ def run(target_id: str, parts: list[str], *, apply: bool = False, full: bool = F
             for name, r in res.stats.get("ui", {}).items():
                 if "missions" in r:
                     out(f"  UI 1.31 {name}: значень {r['values']} ({r['fields']} полів), зайвих у таблиці {len(r['unused'])}, "
-                        f"не збіглись поля {len(r['mismatch'])}; місій {r['missions']}")
+                        f"не збіглись поля {len(r['mismatch'])}; місій {r['missions']}, на українські карти {r.get('redirected', 0)}")
                 else:
                     out(f"  UI 1.31 {name}: рядків перекладено {r['lines']}, зайвих у таблиці {len(r['unused'])}, "
                         f"не збіглись {len(r['mismatch'])}")
@@ -376,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("action", choices=("install", "uninstall"))
     ap.add_argument("--target", default="classic-1.31", choices=sorted(t["id"] for t in textpack.all_targets()))
     ap.add_argument("--parts", default="text,voice")
-    ap.add_argument("--full", action="store_true", help="з кампаніями (~1 ГБ)")
+    ap.add_argument("--full", action="store_true", help="з кампаніями (~35 МБ)")
     ap.add_argument("--ref", help="зафіксувати коміт/тег upstream (типово — найновіший main)")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--fdf-template", type=Path)

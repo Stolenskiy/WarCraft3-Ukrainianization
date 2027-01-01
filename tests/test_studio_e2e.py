@@ -677,3 +677,21 @@ def test_ai_variants_section(page):
     pg.locator("#aiSection [data-ai-discard='peonyes1.ai3.wav']").click()
     pg.wait_for_function("() => document.querySelectorAll('#aiSection .ai-take').length === 2")
     assert not pg.errors, pg.errors
+
+
+def test_studio_without_lines_says_what_to_do_and_wakes_up(page):
+    """Чиста установка: реплік із гри ще немає. Раніше сторінка мовчки лишалася на «Завантаження…»."""
+    page.route("**/api/catalogs", lambda r: r.fulfill(json=[]))
+    page.reload()
+    page.wait_for_selector("#main:has-text('Підготувати й відкрити студію')")
+    assert "Завантаження" not in page.inner_text("body")
+    page.unroute("**/api/catalogs")
+    page.wait_for_selector(".cue")                          # репліки з'явилися — сторінка ожила сама
+
+
+def test_cues_without_original_text_show_ua_once(page):
+    """У гравця текстів оригіналу немає: у списку лише українська репліка, без пояснення в кожному рядку."""
+    cues = page.inner_text("#cues")
+    assert "тексту оригіналу немає" not in page.inner_text(".cue:has(.solo)") and "Гей!" in cues
+    assert page.evaluate("""() => { const t = document.querySelector('.unit-btn-text').getBoundingClientRect(),
+        b = document.querySelector('#unitBtn').getBoundingClientRect(); return t.right <= b.right; }""")

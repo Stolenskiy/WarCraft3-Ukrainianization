@@ -2,15 +2,15 @@
 
 Юридично (docs/decisions/0006-*): upstream без ліцензії, тож жодного його файлу в git немає. Тут лише код:
   * resolve_head / fetch: останній коміт гілки main (або --ref), кеш `data/local/cache/textpack/<sha>/<variant>/`;
-    LIGHT = tree API + raw-файли (звірка git blob sha1 з відповіддю API), FULL = zip коміту (sha256 архіву).
-    У manifest.json кешу: commit, sha256 архіву (для LIGHT — digest списку файлів), sha256 кожного файлу.
+    tree API + лише потрібні raw-файли (звірка git blob sha1 з відповіддю API).
+    У manifest.json кешу: commit, archive_sha256 (digest списку файлів), sha256 кожного файлу.
   * add_hotkey_markers: Classic 1.31 показує гарячі клавіші лише розміткою в Tip; Reforged-переклад її не має.
   * build_fdf131: FDF формату 1.31 = структура (id, порядок, CRLF/BOM) з власних файлів гри + значення upstream.
   * build_ui131: UI/campaignstrings(_exp).txt і UI/machelpstrings.txt 1.31 = шаблон власних файлів гри +
-    наші переклади (tools/ui_strings.py, data/ui-translations/ui131.json); шляхи місій не змінюються.
+    наші переклади (tools/ui_strings.py, data/ui-translations/ui131.json); шляхи зібраних місій → `classic\\…`.
   * build: готове дерево встановлення для цілі (data/targets/*.json) у `data/local/cache/build/<ціль>/`.
     Далі наші правки (tools/text_overrides.py, data/text-overrides/units.json; перебудовані карти кампаній —
-    tools/campaign131.py: EN-карта 1.31 + український war3map.wts → `Campaign/`, ключ цілі `campaign_map_rebuild`;
+    tools/campaign131.py: EN-карта 1.31 + український war3map.wts → `classic/`, ключ цілі `campaign_map_rebuild`;
     для інших цілей — власні переклади рядків upstream-карт у classic/, tools/campaign_translations.py) і, якщо в теці гри є патч балансу
     репаку (WC3Patcher), зведення з ним (tools/repack_merge.py): його нові підказки/характеристики інакше ховаються.
 Помилка розкладу upstream (немає Units/*.txt тощо) → TextPackError ДО будь-якого запису в гру.
@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -25,9 +26,9 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
-import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -44,7 +45,7 @@ REPO = "warcraft-in-ua/WarCraft3-Reforged-Ukrainian"
 BRANCH = "main"
 API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
-ZIP = "https://codeload.github.com/{repo}/zip/{sha}"
+RETRY_WAITS = (1, 3)                                     # файлів багато: одна обірвана відповідь не має губити все
 UA = "wc3-ua-textpack"                                   # без персональних даних і токенів
 VARIANT_RE = {"light": re.compile(r"^(LIGHT[^/]*)/_retail_/"), "full": re.compile(r"^(FULL[^/]*)/_retail_/")}
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -77,6 +78,20 @@ def http_download(url: str, dest: Path) -> tuple[str, int]:
             h.update(chunk)
             n += len(chunk)
     return h.hexdigest(), n
+
+
+def announce(total_bytes: int) -> None:
+    """Скільки всього завантажуватимемо (лаунчер підміняє, щоб показати хід)."""
+
+
+def _download(url: str, dest: Path) -> tuple[str, int]:
+    for wait in (*RETRY_WAITS, None):
+        try:
+            return http_download(url, dest)
+        except (OSError, http.client.HTTPException) as ex:
+            if wait is None or (isinstance(ex, urllib.error.HTTPError) and ex.code in (403, 404)):
+                raise
+            time.sleep(wait)
 
 
 def git_blob_sha1(path: Path) -> str:
@@ -148,35 +163,17 @@ def fetch(commit: str, variant: str, dirs: set[str], log=print) -> Path:
         raise TextPackError("розклад upstream змінився: у _retail_/Units немає *.txt")
     stage = base.with_name(base.name + ".part")
     shutil.rmtree(stage, ignore_errors=True)
-    files, archive = {}, ""
-    if variant == "light":
-        for rel, it in sorted(want.items()):
-            h, n = http_download(f"{RAW}/{REPO}/{commit}/{urllib.parse.quote(prefix + rel)}", stage / "files" / rel)
-            if git_blob_sha1(stage / "files" / rel) != it.get("sha"):
-                shutil.rmtree(stage, ignore_errors=True)
-                raise TextPackError(f"{rel}: git sha1 не збігається з API — файл пошкоджено або підмінено")
-            files[rel] = {"sha256": h, "size": n}
-        archive = hashlib.sha256("\n".join(f"{r}\t{i['sha256']}" for r, i in sorted(files.items())).encode()).hexdigest()
-    else:
-        zp = stage / "archive.zip"
-        archive, _ = http_download(ZIP.format(repo=REPO, sha=commit), zp)
-        with zipfile.ZipFile(zp) as z:
-            for info in z.infolist():
-                name = info.filename.split("/", 1)[1] if "/" in info.filename else ""
-                if info.is_dir() or not name.startswith(prefix):
-                    continue
-                rel = name[len(prefix):]
-                if rel.startswith(("/", "..")) or ".." in rel.split("/") or rel.split("/")[0] not in dirs:
-                    continue
-                out = stage / "files" / rel
-                out.parent.mkdir(parents=True, exist_ok=True)
-                with z.open(info) as src, open(out, "wb") as dst:
-                    shutil.copyfileobj(src, dst)
-                files[rel] = {"sha256": sha256_file(out), "size": out.stat().st_size}
-        zp.unlink()
-        if not any(r.startswith("Units/") for r in files):
+    files = {}
+    announce(sum(it.get("size") or 0 for it in want.values()))
+    for rel, it in sorted(want.items()):                    # поштучно: архів репозиторію — ~1 ГБ, а цілі треба ~3–35 МБ
+        if any(p in ("", ".", "..") or "\\" in p or ":" in p for p in rel.split("/")):
+            raise TextPackError(f"небезпечний шлях в upstream: {rel}")
+        h, n = _download(f"{RAW}/{REPO}/{commit}/{urllib.parse.quote(prefix + rel)}", stage / "files" / rel)
+        if git_blob_sha1(stage / "files" / rel) != it.get("sha"):
             shutil.rmtree(stage, ignore_errors=True)
-            raise TextPackError("розклад upstream змінився: в архіві немає _retail_/Units")
+            raise TextPackError(f"{rel}: git sha1 не збігається з API — файл пошкоджено або підмінено")
+        files[rel] = {"sha256": h, "size": n}
+    archive = hashlib.sha256("\n".join(f"{r}\t{i['sha256']}" for r, i in sorted(files.items())).encode()).hexdigest()
     manifest = {"repo": REPO, "commit": commit, "variant": variant, "archive_sha256": archive, "dirs": sorted(dirs),
                 "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "files": files}
     (stage / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
@@ -434,8 +431,7 @@ def en_maps_source(game: Path | None, explicit: Path | None = None) -> Path | No
 
 
 def campaign_rel(rel: str) -> str:
-    """`classic/<roc|tft>/<файл>` (upstream) → шлях, за яким карту відкриває сама гра 1.31: і екран кампанії,
-    і скрипт попередньої місії (SetNextLevelBJ, ChangeLevel) кличуть `Campaign\\[FrozenThrone\\]<файл>`."""
+    """`classic/<roc|tft>/<файл>` (upstream) → `Campaign/[FrozenThrone/]<файл>`, де репак тримає свої виправлені карти."""
     _, sub, fname = rel.split("/")
     return ("Campaign/FrozenThrone/" if sub.lower() == "tft" else "Campaign/") + fname.lower()
 
@@ -471,7 +467,8 @@ UI_TXT = (("UI/campaignstrings.txt", ui_strings.build_campaign), ("UI/campaignst
 
 
 def _build_ui131(res: BuildResult, target: dict, out: Path, game: Path | None, ui_template: Path | None) -> None:
-    """UI-таблиці 1.31 у дерево збірки: шаблон EN з гри + наші переклади."""
+    """UI-таблиці 1.31 у дерево збірки: шаблон EN з гри + наші переклади; зібрані місії — на наші карти."""
+    maps = {os.path.basename(r): r for r in res.stats.get("campaign131", {})}
     src = ui_source(game, ui_template)
     if src is None:
         res.skipped.append("UI 1.31: немає шаблонів (UI/*.txt власної гри). Вкажіть ui_template або виконайте `make setup-refs`; "
@@ -485,7 +482,7 @@ def _build_ui131(res: BuildResult, target: dict, out: Path, game: Path | None, u
             res.skipped.append(f"{rel}: у шаблоні гри немає {tname} — пропущено")
             continue
         dst = out / rel
-        rep[tname] = make(tpl, tables.get(tname, {}), dst)
+        rep[tname] = make(tpl, tables.get(tname, {}), dst, **({"maps": maps} if make is ui_strings.build_campaign else {}))
         res.files[rel] = dst
     res.stats["ui"] = rep
 
@@ -547,12 +544,13 @@ def build(target: dict, up: dict, game: Path | None = None, fdf_template: Path |
             dst.write_bytes(new.encode("utf-8"))
             res.files[rel] = dst
         elif top == "classic" and rebuild:
-            # 1.31 не читає classic/ сама: EN-карта гри + український war3map.wts (tools/campaign131.py) лягає в Campaign/;
+            # EN-карта гри + український war3map.wts (tools/campaign131.py); `Campaign\\…` 1.31 читає з CASC, тож карти лягають
+            # в classic/, а меню кампаній і скрипти карт ведуть туди (campaign131.retarget, _build_ui131);
             # титри й карти, які не вдалося перебудувати, не ставимо зовсім — гра відкриє свій оригінал
             if os.path.basename(rel).lower() in campaign_translations.CREDITS_MAPS:
                 continue
             res.stats["campaign131_total"] = res.stats.get("campaign131_total", 0) + 1
-            en_p, dst = en_map_for(rel, en_maps, root), campaign_rel(rel)
+            en_p, dst = en_map_for(rel, en_maps, root), rel.lower()
             if en_p is None:
                 res.skipped.append(f"{dst}: немає EN-карти 1.31 (кеш own-en або CASC гри, потрібен `run.py setup`) — українську карту не зібрано")
                 continue
@@ -573,6 +571,10 @@ def build(target: dict, up: dict, game: Path | None = None, fdf_template: Path |
             cm["strings"] += st_map["applied"]
         else:
             res.files[rel] = f
+    missions = {os.path.basename(r): r for r in res.stats.get("campaign131", {})}
+    known = {os.path.basename(r).lower() for r in allf if r.startswith("classic/")} - set(campaign_translations.CREDITS_MAPS)
+    for rel, rep in res.stats.get("campaign131", {}).items():
+        rep["next"] = campaign131.retarget(out / rel, missions, known)
     res.stats["hotkeys"] = st
     res.stats["overrides"] = ov_n
     sources = repack_merge.find_sources(game)

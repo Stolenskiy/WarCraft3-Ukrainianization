@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Власний малюнок проєкту: репліка («хмаринка» діалогу) з літерою «Ї» та звуковою хвилею. Без шрифтів і чужої графіки. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f6fd6"/>
+      <stop offset="1" stop-color="#123a86"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe27a"/>
+      <stop offset="1" stop-color="#f5b81f"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <path d="M300 236h424a80 80 0 0 1 80 80v292a80 80 0 0 1-80 80H520L380 812V688h-80a80 80 0 0 1-80-80V316a80 80 0 0 1 80-80z" fill="url(#gold)"/>
+  <g fill="#123a86">
+    <circle cx="462" cy="318" r="33"/>
+    <circle cx="562" cy="318" r="33"/>
+    <path d="M442 384h140v48h-38v144h38v48H442v-48h38V432h-38z"/>
+    <rect x="290" y="458" width="34" height="92" rx="17"/>
+    <rect x="356" y="414" width="34" height="180" rx="17"/>
+    <rect x="634" y="414" width="34" height="180" rx="17"/>
+    <rect x="700" y="458" width="34" height="92" rx="17"/>
+  </g>
+</svg>

@@ -14,7 +14,7 @@
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; text-align: left;
 }
 .unit-btn:hover { border-color: #3a414e; }
-.unit-btn-text { display: flex; flex-direction: column; flex: 1; line-height: 1.2; }
+.unit-btn-text { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.2; }
 .unit-btn-text small { color: var(--muted); font-size: 12px; }
 .chev { color: var(--muted); }
 .avatar {

@@ -2,7 +2,7 @@
 """Уся українська локалізація однією командою, для гравця: `python tools/run.py install-all [--game ШЛЯХ] [--yes]`.
 
 Сама готує .venv, знаходить гру Classic 1.31, показує план, питає один раз і ставить усе: меню, підказки,
-кампанії RoC і TFT (карти в Campaign/), субтитри та голоси з voices/. Текст — на перевіреному коміті upstream
+кампанії RoC і TFT (карти в classic/), субтитри та голоси з voices/. Текст — на перевіреному коміті upstream
 (`tested_ref` цілі), щоб новіша версія перекладу не лишила місій без пари. Вмикає «Allow Local Files»: без нього
 гра наших файлів не бачить. Відкат: `python tools/run.py uninstall`. Лише stdlib, працює й до setup.
 """
@@ -86,7 +86,7 @@ def main(a, setup, install) -> int:
         parts.append("voice")
     ref = json.loads((ROOT / f"data/targets/{TARGET}.json").read_text(encoding="utf-8"))["tested_ref"]
     args = {"target": TARGET, "parts": ",".join(parts), "full": True, "ref": ref, "fdf_template": None, "fonts_from": None}
-    print("\n2/3 Завантажую переклад і збираю місії (уперше ~1 ГБ і кілька хвилин)…", flush=True)
+    print("\n2/3 Завантажую переклад і збираю місії (уперше ~35 МБ і кілька хвилин)…", flush=True)
     if install(Namespace(**args, apply=False)):
         return 1
     if not a.yes and not confirm():

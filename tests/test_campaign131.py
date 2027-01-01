@@ -1,5 +1,5 @@
 """tools/campaign131.py: зіставлення рядків (w3i за позицією, функція j, таблиця значень, власний переклад),
-перебудова карти на синтетичних фікстурах, хук textpack.build: карти 1.31 лягають у Campaign/."""
+перебудова карти на синтетичних фікстурах, хук textpack.build: карти 1.31 лягають у classic/, меню й скрипти ведуть на них."""
 import struct
 from pathlib import Path
 
@@ -330,31 +330,54 @@ def setup_build(tmp_path: Path, with_en=True, monkeypatch=None):
 
 def test_textpack_build_puts_rebuilt_maps_where_the_game_opens_them(tmp_path, monkeypatch):
     res = setup_build(tmp_path, monkeypatch=monkeypatch)()
-    built = res.files["Campaign/alpha01.w3m"]
-    assert built == tmp_path / "out/Campaign/alpha01.w3m"
+    built = res.files["classic/roc/alpha01.w3m"]
+    assert built == tmp_path / "out/classic/roc/alpha01.w3m"
     m = wc3map.MapArchive(str(built))
     assert m.read_file("war3map.w3i") == wc3map.MapArchive(str(tmp_path / "en/alpha01.w3m")).read_file("war3map.w3i")
     wts = c131.parse_wts(m.read_file("war3map.wts"))
     assert wts[30][0] == "Назва карти" and wts[1][0] == "Перший рядок"
-    # без EN-карти місія лишається оригінальною; upstream-карт classic/ 1.31 не ставить
-    assert not any(r.startswith("classic/") for r in res.files) and "Campaign/other.w3m" not in res.files
+    # без EN-карти місія лишається оригінальною: ні upstream-карти, ні нового шляху
+    assert [r for r in res.files if r.endswith((".w3m", ".w3x"))] == ["classic/roc/alpha01.w3m"]
     assert sum("українську карту не зібрано" in s for s in res.skipped) == 2
-    assert '"Campaign\\Alpha01.w3m"' in res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
+    menu = res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
+    assert '"classic\\roc\\alpha01.w3m"' in menu and '"Campaign\\Other.w3m"' in menu
 
 
 def test_textpack_build_unpaired_string_keeps_the_original_mission(tmp_path, monkeypatch):
     build = setup_build(tmp_path, monkeypatch=monkeypatch)
     monkeypatch.setattr(c131, "load_pairs", lambda: {})      # без пари й без власного → видимий EN
     res = build()
-    assert not any(r.startswith("Campaign/") for r in res.files)
-    assert any(s.startswith("Campaign/alpha01.w3m: українську карту не зібрано") for s in res.skipped)
+    assert not any(r.startswith("classic/") for r in res.files)
+    assert any(s.startswith("classic/roc/alpha01.w3m: українську карту не зібрано") for s in res.skipped)
 
 
 def test_credits_maps_stay_original(tmp_path, monkeypatch):
     build = setup_build(tmp_path, monkeypatch=monkeypatch)
     monkeypatch.setattr(ct, "CREDITS_MAPS", {"alpha01.w3m"})
     res = build()
-    assert not any(r.startswith("Campaign/") for r in res.files) and not any("alpha01" in s for s in res.skipped)
+    assert not any(r.startswith("classic/") for r in res.files) and not any("alpha01" in s for s in res.skipped)
+
+
+def test_retarget_changes_only_the_next_mission_path():
+    built = {"human02.w3m": "classic/roc/human02.w3m", "orcx02.w3x": "classic/tft/orcx02.w3x", "orcx02_02.w3x": "classic/tft/orcx02_02.w3x"}
+    known = {*built, "human03.w3m"}
+    j = (b'call SetNextLevelBJ( "Campaign\\\\Human02.w3m" )\r\ncall SetNextLevelBJ( "Campaign\\\\Human03.w3m" )\r\n'
+         b'set s = CreateSound( "Sound\\\\Dialogue\\\\HumanCampaign\\\\Human02\\\\x.mp3" )\r\ncall InitGameCacheBJ( "Campaigns.w3v" )\r\n')
+    new, n = c131.retarget_script(j, built, known)
+    assert n == 1 and new == j.replace(b"Campaign\\\\Human02.w3m", b"classic\\\\roc\\\\human02.w3m")   # незібрана місія — як була
+    zone = b'set p = "Campaign\\\\FrozenThrone\\\\"\nset m[1] = "OrcX02"\nset m[2] = "OrcX02_02"\nset e = ".w3x"\n'
+    assert c131.retarget_script(zone, built, known) == (zone.replace(b"Campaign\\\\FrozenThrone", b"classic\\\\tft"), 1)
+    del built["orcx02_02.w3x"]                                             # бракує однієї зони → префікс не чіпаємо
+    assert c131.retarget_script(zone, built, known) == (zone, 0)
+
+
+def test_build_links_rebuilt_missions_to_each_other(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(c131, "retarget", lambda p, built, known: seen.append((p, built, known)) or 1)
+    res = setup_build(tmp_path, monkeypatch=monkeypatch)()
+    assert seen == [(tmp_path / "out/classic/roc/alpha01.w3m", {"alpha01.w3m": "classic/roc/alpha01.w3m"},
+                     {"alpha01.w3m", "other.w3m", "beta02.w3x"})]
+    assert res.stats["campaign131"]["classic/roc/alpha01.w3m"]["next"] == 1
 
 
 @pytest.mark.parametrize("name", ["alpha01.w3m", "ALPHA01.w3m"])
@@ -369,7 +392,7 @@ def test_en_container_prefers_the_repack_map_and_survives_our_install(tmp_path, 
     assert tp.en_map_for(rel, casc).read_bytes() == b"CASC"
     assert tp.en_map_for(rel, casc, game).read_bytes() == b"REPACK"
     ip.apply_text(game, {"Campaign/alpha01.w3m": new, "Campaign/beta.w3m": new}, {"commit": "x"})
-    assert (game / "Campaign/alpha01.w3m").read_bytes() == b"OURS"
+    assert (game / f"Campaign/{name}").read_bytes() == b"OURS"
     assert tp.en_map_for(rel, casc, game).read_bytes() == b"REPACK"
     assert tp.en_map_for("classic/roc/beta.w3m", casc, game) is None      # наша карта ніколи не стає контейнером
     (game / f"Campaign/{name}").write_bytes(b"BROKEN")                     # нечитна карта → наступне джерело

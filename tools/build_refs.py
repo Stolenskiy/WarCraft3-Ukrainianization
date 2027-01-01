@@ -22,8 +22,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python -I` не додає теку скрипта
+HERE = Path(__file__).resolve().parent
+ROOT = Path(os.environ.get("WC3UA_ROOT") or HERE.parent)      # дані; casc_read.py — завжди поруч зі скриптом
+sys.path.insert(0, str(HERE))   # `python -I` не додає теку скрипта
 import gameconf  # noqa: E402
 
 GAME_ROOT = gameconf.get_game_root()
@@ -78,7 +79,7 @@ def main() -> int:
 
     raw = ROOT / "reference-en-raw"
     if not a.no_extract:
-        subprocess.run([sys.executable, str(ROOT / "tools/casc_read.py"), "extract", "--filter",
+        subprocess.run([sys.executable, str(HERE / "casc_read.py"), "extract", "--filter",
                         "war3.w3mod\\_locales\\enus.w3mod\\units\\", "--out", str(raw)],
                        check=True, stdout=subprocess.DEVNULL)
     done, missing = layout(raw / "war3.w3mod/_locales/enus.w3mod/units", ROOT / "reference-en/units", targets)

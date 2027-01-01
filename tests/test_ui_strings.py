@@ -61,7 +61,7 @@ def test_build_campaign_replaces_only_our_fields(tmp_path):
     assert got[12] == 'Mission0="Частина перша","Альфа","Campaign\\Alpha01.w3m"'.encode()
     assert got[8] == b'Background="BackdropA"' and got[9] == b'AmbientSound="LoopA"'
     assert got[11] == b'EndCinematic=""'
-    assert st == {"values": 6, "fields": 10, "unused": [], "mismatch": [], "missions": 3}
+    assert st == {"values": 6, "fields": 10, "unused": [], "mismatch": [], "missions": 3, "redirected": 0}
     en, ua = TPL.encode().split(b"\r\n"), got
     for a, b in zip(en, ua, strict=True):                                      # кількість полів у кожному значенні така сама
         if b"Mission" in a or b"Cinematic" in a:
@@ -165,7 +165,7 @@ def test_textpack_build_adds_ui_files_and_keeps_mission_paths(tmp_path, monkeypa
     roc = res.files["UI/campaignstrings.txt"].read_text(encoding="utf-8")
     exp = res.files["UI/campaignstrings_exp.txt"].read_text(encoding="utf-8")
     mac = res.files["UI/machelpstrings.txt"].read_text(encoding="utf-8")
-    # шляхи місій — як у шаблоні: українські карти лягають у ту саму Campaign/
+    # жодної карти не зібрано → шляхи місій як у шаблоні
     assert '"Campaign\\Alpha01.w3m"' in roc and "classic\\" not in roc
     assert '"Campaign\\Frozen\\Beta02.w3x"' in exp
     assert "|Cffc5ff26ГОЛОВА|r" in mac and "- Рядок один." in mac and "|Cfffed312F9|r" in mac

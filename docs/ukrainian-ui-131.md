@@ -115,11 +115,10 @@ rest of each line, comments, CRLF and BOM stay byte-identical to the template.
 | `UI/campaignstrings_exp.txt` | same for The Frozen Throne campaigns | TFT |
 | `UI/machelpstrings.txt` | macOS in-game help (menu/game commands) | both |
 
-Map paths: the third field of `MissionN` stays as in the EN template (`Campaign\…`). The Ukrainian maps lie at the same
-paths: `tools/campaign131.py` builds each campaign map from the game's own EN 1.31 map (or the repack's fixed one in
-`Campaign/`) plus a Ukrainian `war3map.wts`, installed into `Campaign/` and `Campaign/FrozenThrone/` (ADR 0008). Map scripts
-open the next mission by the same `Campaign\…` path, so the campaign stays Ukrainian from mission to mission. Credits maps
-are not installed: the game opens its originals. `Maps/` is untouched.
+Map paths: `tools/campaign131.py` builds each campaign map from the game's own EN 1.31 map (or the repack's fixed one in
+`Campaign/`) plus a Ukrainian `war3map.wts`, installed into `classic/roc/` and `classic/tft/`. The third field of `MissionN` and
+the next-mission paths inside `war3map.j` point there (`classic\roc|tft\…`), because `Campaign\…` opens the EN map (see
+`docs/gotchas.md`). Missions that were not built and credits keep `Campaign\…`. `Maps/` is untouched (ADR 0008).
 
 Kept in the contracts baseline on purpose: `Background` and `AmbientSound`
 values are ids of `war3skins.txt` / `AmbienceSounds.slk`, and in

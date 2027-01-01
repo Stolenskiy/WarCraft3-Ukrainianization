@@ -203,7 +203,7 @@ def direction_for(direction: str, hint: str) -> str:
     return "; ".join(x for x in dict.fromkeys(out) if x) or direction
 
 
-NO_TEXT = "(текст оригіналу недоступний — make transcripts-local або make transcribe)"
+NO_TEXT = "(тексту оригіналу немає — орієнтуйтеся на звук)"   # розробникові: make transcripts-local або make transcribe
 
 
 # ---------------------------------------------------------------- каталог юнітів раси

@@ -25,6 +25,7 @@ import os
 import shutil
 import sys
 import threading
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python -I` не додає теку скрипта
@@ -35,6 +36,9 @@ import voices  # noqa: E402
 ROOT = Path(os.environ.get("WC3UA_ROOT") or Path(__file__).resolve().parent.parent)
 GAME = gameconf.get_game_root()
 LOCK = threading.Lock()
+# Windows: антивірус чи індексатор на мить тримає щойно записаний файл; деінде відмова в доступі справжня, чекати нема чого
+SPARE = 200_000_000                                     # запас понад потрібне: диск, забитий під нуль, ламає і гру, і систему
+LOCK_WAITS = (0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4) if os.name == "nt" else ()
 
 
 class InstallError(Exception):
@@ -67,7 +71,64 @@ def _load(game: Path) -> dict:
 def _save(game: Path, m: dict) -> None:
     bdir = game / "Backups/ua-voices"
     bdir.mkdir(parents=True, exist_ok=True)
-    (bdir / "manifest.json").write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp = bdir / "manifest.tmp"                           # обірваний запис не має зіпсувати маніфест: без нього немає відкату
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(m, indent=2, ensure_ascii=False))
+        f.flush()
+        os.fsync(f.fileno())
+    replace(tmp, bdir / "manifest.json")
+
+
+# ---------------------------------------------------------------- запис файлів (спільний з install_pack і skins)
+def shortage(where: Path, need: int) -> str | None:
+    """Чому need байтів не вміститься на диск, де лежить (або з'явиться) where; None — вміститься або дізнатися не вдалося."""
+    where = Path(where)
+    try:
+        free = shutil.disk_usage(next(p for p in (where, *where.parents) if p.is_dir())).free
+    except (OSError, StopIteration):
+        return None
+    if free >= need + SPARE:
+        return None
+    want, have = (f"{b / 1e9:.1f}".replace(".", ",") for b in (need + SPARE, free))
+    return f"на диску бракує місця: потрібно {want} ГБ, а вільно {have} ГБ. Звільніть місце і спробуйте ще раз ({where})"
+
+
+def replace(src: Path, dst: Path) -> None:
+    for wait in (*LOCK_WAITS, None):
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def _put(src: Path, t: Path) -> None:
+    """Копія через сусідній тимчасовий файл + os.replace: обірваний запис не лишає в грі обрізаного файлу."""
+    part = t.with_name(t.name + ".ua-part")
+    try:
+        shutil.copy2(src, part)
+        replace(part, t)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def _is_ours(info: dict | None, sha: str) -> bool:
+    """Файл у грі — наш: такий, як у маніфесті, або попередня наша версія (`was` — запис, обірваний до заміни файлу)."""
+    return bool(info) and sha in (info["sha256"], info.get("was"))
+
+
+def _keep_original(bdir: Path, rel: str, t: Path) -> None:
+    """Чужий файл → originals/<rel>. Інший оригінал, що вже там лежить, не губимо: originals-old/<rel>.<sha8>."""
+    o = bdir / "originals" / rel
+    if o.is_file():
+        if sha(o) == sha(t):
+            return
+        old = bdir / "originals-old" / f"{rel}.{sha(o)[:8]}"
+        old.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(o, old)
+    o.parent.mkdir(parents=True, exist_ok=True)
+    _put(t, o)
 
 
 def _sources(root: Path, sources: dict[str, Path] | None = None) -> dict[str, Path]:
@@ -174,7 +235,7 @@ def uninstall_plan(game: Path | None = None) -> dict:
     files = []
     for rel, info in sorted(man["files"].items()):
         t = game / rel
-        st = ("present" if sha(t) == info["sha256"] else "changed") if t.is_file() and not t.is_symlink() else "missing"
+        st = ("present" if _is_ours(info, sha(t)) else "changed") if t.is_file() and not t.is_symlink() else "missing"
         files.append({"rel": rel, "status": st, "materialize": Path(rel).parent.as_posix() if Path(rel).parent.as_posix() in man["materialized"] else ""})
     return {"game": str(game), "files": files, "materialize": [{"rel": k, "link": v["link_target"]} for k, v in man["materialized"].items()]}
 
@@ -243,16 +304,25 @@ def apply(game: Path | None = None, root: Path | None = None, files: list[str] |
             src = _wav(src, root)
             if t.exists() and rel in man["files"] and sha(t) == sha(src):
                 continue
-            backup = False
-            if t.is_symlink():                      # наш власний відтворений симлінк — просто замінюємо
-                t.unlink()
-            elif t.exists() and rel not in man["files"]:   # чужий файл → бекап оригіналу
-                (bdir / "originals" / rel).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(t, bdir / "originals" / rel)
-                backup = True
+            old, backup, was = man["files"].get(rel), False, None
+            if t.exists() and not t.is_symlink():   # симлінк тут — наш власний відтворений: _put його просто замінить
+                was = sha(t)
+                if not _is_ours(old, was):          # чужий файл, зокрема покладений поверх нашого, → бекап оригіналу
+                    _keep_original(bdir, rel, t)
+                    backup, was = True, None
             t.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, t)
-            man["files"][rel] = {"sha256": sha(t), "backup": backup or man["files"].get(rel, {}).get("backup", False)}
+            # маніфест — ДО файлу: навіть після вбитого процесу відрізнимо наш файл від оригіналу
+            man["files"][rel] = {"sha256": sha(src), "backup": backup or bool(old and old.get("backup")), **({"was": was} if was else {})}
+            _save(game, man)
+            try:
+                _put(src, t)
+            except BaseException:                   # файл у грі не змінився — і запису про нього не має бути
+                man["files"].pop(rel)
+                if old:
+                    man["files"][rel] = old
+                _save(game, man)
+                raise
+            man["files"][rel].pop("was", None)
             installed += 1
             log.append(f"INSTALLED {rel} sha256={man['files'][rel]['sha256']}" + (" (original backed up)" if backup else ""))
         _save(game, man)
@@ -298,11 +368,17 @@ def uninstall(game: Path | None = None, files: list[str] | None = None) -> dict:
         log: list[str] = []
         for rel in sorted(chosen):
             info, t = man["files"][rel], game / rel
-            if t.exists() and not t.is_symlink() and sha(t) == info["sha256"]:
-                t.unlink()
-                if info.get("backup"):
-                    shutil.copy2(bdir / "originals" / rel, t)
-                log.append(f"REMOVED {rel}" + (" (original restored)" if info.get("backup") else ""))
+            orig = bdir / "originals" / rel if info.get("backup") else None
+            now = sha(t) if t.is_file() and not t.is_symlink() else None
+            t.with_name(t.name + ".ua-part").unlink(missing_ok=True)      # недописана копія вбитого запуску
+            if now and _is_ours(info, now):
+                if orig and orig.is_file():
+                    _put(orig, t)                   # одним рухом: збій лишає наш файл, і відкат можна повторити
+                else:
+                    t.unlink()
+                log.append(f"REMOVED {rel}" + (" (original restored)" if orig else ""))
+            elif now and orig and orig.is_file() and now == sha(orig):
+                log.append(f"ORIGINAL {rel}: оригінал уже на місці")
             else:
                 log.append(f"SKIP {rel}: змінений не нами — не чіпаю")
         rest = {r: i for r, i in man["files"].items() if r not in chosen}
