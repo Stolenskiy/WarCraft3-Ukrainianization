@@ -1,0 +1,44 @@
+/* Головна: стяг на балці та наступний крок під смолоскипом. */
+.screen-home { position: relative; }
+.home { display: grid; grid-template-columns: minmax(320px, 384px) minmax(0, 1fr); gap: clamp(28px, 4.6vw, 68px); min-height: 100%; max-width: 1180px; margin: 0 auto; padding: 0 var(--gutter) 20px; }
+
+.banner { position: relative; align-self: start; }
+.banner::before, .banner::after { content: ""; position: absolute; top: -6px; z-index: 1; width: 16px; height: 34px; border: 4px solid #565d61; border-radius: 9px; box-shadow: 0 2px 2px #0008; }
+.banner::before { left: 34px; }
+.banner::after { right: 34px; }
+.cloth { position: relative; }
+.banner .cloth {
+  display: grid; gap: clamp(8px, 1.9vh, 16px); margin-top: 16px; padding: clamp(18px, 3.4vh, 30px) 34px 74px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 46px), 50% 100%, 0 calc(100% - 46px));
+  background-image: linear-gradient(#0000004d, #0000 26px), linear-gradient(90deg, #0000 10px, var(--red-thread) 10px 13px, #0000 13px 17px, var(--black-thread) 17px 18px, #0000 18px calc(100% - 18px), var(--black-thread) calc(100% - 18px) calc(100% - 17px), #0000 calc(100% - 17px) calc(100% - 13px), var(--red-thread) calc(100% - 13px) calc(100% - 10px), #0000 calc(100% - 10px)),
+    repeating-linear-gradient(0deg, #0000 0 2px, #6b5d3d12 2px 3px), repeating-linear-gradient(90deg, #0000 0 2px, #6b5d3d14 2px 3px);
+}
+.game { font: 700 21px/1 var(--head); text-align: center; color: var(--ink); }
+.word { width: 100%; height: auto; aspect-ratio: 65 / 9; }
+.part { --motif: clamp(46px, 8.4vh, 62px); display: grid; grid-template-columns: var(--motif) minmax(0, 1fr); gap: 16px; align-items: center; width: 100%; padding: clamp(4px, .9vh, 8px) 6px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+/* Розмір явний: WebKit (вікно на macOS) інакше розтягує SVG без width/height на всю кнопку. */
+.part .stitch { width: var(--motif); height: var(--motif); }
+.part:hover { background: #6b5d3d22; }
+.part b { display: block; font: 700 19px/1.2 var(--head); }
+.part small { color: var(--ink-dim); }
+
+.side { display: grid; grid-template: 1fr auto / minmax(0, 1fr) 92px; gap: 24px 20px; padding-top: 24px; }
+.side::after { content: ""; grid-area: 1 / 2; height: 235px; margin-top: 34px; background: url("../art/torch.svg") 50% / contain no-repeat; }
+.side > section { grid-area: 1 / 1; }
+.where { grid-column: 1 / -1; }
+@media (max-width: 1020px) { .side { grid-template-columns: minmax(0, 1fr); } .side::after { display: none; } }
+.step { display: grid; gap: 16px; align-self: center; max-width: 560px; }
+.step h1 { font-size: clamp(32px, 4vw, 42px); }
+.step .lead + p { margin-top: -6px; }
+.step .row:not(.quietly) { margin-top: 10px; }
+.quietly { gap: 6px 24px; }
+.cands { display: grid; gap: 8px; }
+.cands ul { display: grid; gap: 6px; }
+.cand { display: grid; width: 100%; padding: 9px 14px; border: 1px solid #0e1011; background: #33393dcc; color: var(--text); font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 1px 0 var(--edge); }
+.cand:hover { background: #464d52; }
+.cand small { color: var(--dim); overflow-wrap: anywhere; }
+.where { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-top: 12px; border-top: 1px solid #586166; color: var(--dim); font-size: 15px; }
+
+/* Світло смолоскипа на мурі. */
+.home::before { content: ""; position: fixed; inset: 58px 0 0; z-index: -1; pointer-events: none; background: radial-gradient(620px 480px at 88% 16%, #f09a3a66, #c8691f2e 45%, #0000 72%); animation: glow 5s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { opacity: .86; } 38% { opacity: 1; } 62% { opacity: .8; } }
