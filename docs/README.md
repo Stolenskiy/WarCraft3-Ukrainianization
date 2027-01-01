@@ -46,11 +46,13 @@ Status: **reference** (current), **runbook**, **ADR**, **plan — active / done*
 | [0006-text-pack-sourcing.md](decisions/0006-text-pack-sourcing.md) | ADR — accepted | Ukrainian text: source, licence, newest upstream |
 | [0007-ai-lines-license.md](decisions/0007-ai-lines-license.md) | ADR — accepted | AI lines CC BY-NC 4.0, live recordings CC BY 4.0 |
 | [0008-lan-compatibility-client-side-only.md](decisions/0008-lan-compatibility-client-side-only.md) | ADR — accepted | Client-side-only localization: LAN play never breaks |
+| [0009-launcher.md](decisions/0009-launcher.md) | ADR — accepted | Player launcher: packaged desktop app over the existing tools |
 
 ## Plans (`docs/plans/`)
 
 | Doc | Status | What it is |
 |---|---|---|
+| [plans/launcher.md](plans/launcher.md) | plan — active (`feat/launcher`) | Player launcher: layout, HTTP contract, skins interface |
 | [plans/full-translation.md](plans/full-translation.md) | plan — active (`feat/full-translation`) | Full RoC + TFT translation, units U0–U9 |
 | [plans/ai-studio-ui.md](plans/ai-studio-ui.md) | plan — done, uk (UI done; follow-ups in ROADMAP) | AI generation UI, `/api/ai/*` routes, adopt/auto-pick |
 | [plans/game-path-ui.md](plans/game-path-ui.md) | plan — done, uk (`routes/gameroot.py`, `web/js/gameroot.js`) | Game folder field in the studio |

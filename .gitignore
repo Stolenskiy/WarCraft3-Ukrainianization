@@ -58,3 +58,8 @@ cov.md
 Thumbs.db
 desktop.ini
 .idea/
+
+# збірка лаунчера (packaging/launcher)
+.venv-launcher/
+dist-launcher/
+build-launcher/
