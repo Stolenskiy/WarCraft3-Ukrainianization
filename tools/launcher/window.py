@@ -4,6 +4,8 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import webbrowser
+from types import SimpleNamespace
 
 from .dialogs import TITLE
 from .service import Service
@@ -39,6 +41,10 @@ def load():
     return None if sys.platform.startswith("win") and not _has_webview2() else webview
 
 
+def _open_link(url: str, *_) -> bool:
+    return url.lower().startswith(("https://", "http://")) and webbrowser.open(url)
+
+
 class Window:
     """Вікно + діалоги (методи як у dialogs.SystemDialogs)."""
 
@@ -54,6 +60,10 @@ class Window:
         self._webview.start()
 
     def _on_shown(self) -> None:
+        """Посилання target="_blank" pywebview відкриває в браузері, але з будь-якою схемою (file:, steam:…): лишаємо тільки сайти."""
+        for name, mod in list(sys.modules.items()):
+            if name.startswith("webview.platforms.") and hasattr(mod, "webbrowser"):
+                mod.webbrowser = SimpleNamespace(open=_open_link)
         self.shown = True
 
     def _on_closing(self) -> bool | None:

@@ -15,8 +15,8 @@ log = logging.getLogger("launcher")
 KEEP, LOG_LINES = 10, 200
 
 
-class Cancelled(Exception):
-    pass
+class Cancelled(BaseException):
+    """BaseException: `except Exception` в інструментах (офлайн-кеш, пропуск карти) не має з'їдати скасування."""
 
 
 class Job:
@@ -122,7 +122,7 @@ class Jobs:
             job.result = result
         except Cancelled:
             state, job.phase = "cancelled", "Скасовано"
-        except Exception as ex:      # noqa: BLE001 — потік не має мовчки вмирати: мережа, диск, пошкоджені файли
+        except BaseException as ex:      # noqa: BLE001 — і SystemExit: сторінка чекає на кінцевий стан, завдання не має зависнути
             log.exception("завдання %s", job.kind)
             state, job.error, job.phase = "error", explain(ex), "Не вдалося"
         else:

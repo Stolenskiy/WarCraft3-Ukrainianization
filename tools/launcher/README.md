@@ -32,9 +32,11 @@ Try it safely: `WC3UA_ROOT=<temp dir> WC3_GAME_ROOT=<fake game> .venv/bin/python
 1. Add it to the contract, then a `@route` function in `api.py` that calls a `Service` method.
 2. Refuse with `LauncherError("what happened, what to do")` in Ukrainian. Before a write into the game call `_idle_game()`.
 3. Long work: `self.jobs.start(kind, work, writes=...)`; call `job.step()` and `job.tick()`, they also notice a cancel.
-4. Add a success and a refusal test in `tests/test_launcher_api.py`.
+4. Add a success and a refusal test in `tests/test_launcher_api.py`. `tests/test_launcher_e2e.py` runs the real page in Chrome against this backend.
 
 ## Traps
 - Never write into the game outside the installers' own functions: backups, manifests and the LAN filter live there.
 - A plan is built into `build/launcher`; a newer plan makes the older one unusable, `Jobs.start` cancels it.
+- The page's CSP forbids `eval`. pywebview's `evaluate_js` and `js_api` need it: use the HTTP API, or `run_js` if there is no other way.
+- Links open in the system browser only through `target="_blank"`, http/https only (`window.py`).
 - Logs: `data/local/launcher.log` in the data home.

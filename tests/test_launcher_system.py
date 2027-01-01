@@ -184,6 +184,20 @@ def test_window_asks_before_closing_while_busy():
     assert closing() is None and w.folder("") == "/a/b" and w.zip("") is None
 
 
+def test_only_site_links_leave_the_window(monkeypatch):
+    opened = []
+    monkeypatch.setattr("webbrowser.open", lambda u: opened.append(u) or True)
+    backend = types.ModuleType("webview.platforms.fake")
+    backend.webbrowser = None
+    monkeypatch.setitem(sys.modules, "webview.platforms.fake", backend)
+    wv = FakeWebview()
+    window.Window(wv, "http://x/", types.SimpleNamespace())
+    wv.win.events.shown[0]()
+    for url in ("https://a.example/", "file:///etc/hosts", "steam://run/1", "javascript:1"):
+        backend.webbrowser.open(url, 2, True)                              # так кличе pywebview
+    assert opened == ["https://a.example/"]
+
+
 # ---------------------------------------------------------------- старт і завершення
 @pytest.fixture
 def world(tmp_path, monkeypatch):
@@ -276,6 +290,31 @@ def test_close_waits_for_game_writes(world):
     world.svc.jobs.start("apply", lambda j: time.sleep(0.2) or order.append("записано") or {}, writes=True)
     world.svc.close()
     assert order == ["записано"]
+
+
+@pytest.mark.parametrize("ex", [SystemExit("unknown command"), KeyboardInterrupt(), RuntimeError("x")])
+def test_job_always_reaches_final_state(ex):
+    """Сторінка показує «Скасовуємо…», доки стан не стане кінцевим."""
+    def work(job):
+        raise ex
+    job = jobs.Jobs().start("plan", work, writes=False)
+    job.thread.join(5)
+    assert job.state == "error" and job.error
+
+
+def test_cancel_is_not_swallowed_by_wrapped_tools():
+    def work(job):
+        while True:
+            try:
+                job.check()
+            except Exception:  # noqa: BLE001 — так роблять інструменти з офлайн-кешем
+                return {}
+            time.sleep(0.005)
+    js = jobs.Jobs()
+    job = js.start("plan", work, writes=False)
+    js.cancel(job.id)
+    job.thread.join(5)
+    assert job.state == "cancelled"
 
 
 # ---------------------------------------------------------------- помилки словами гравця
