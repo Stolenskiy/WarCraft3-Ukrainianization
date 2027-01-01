@@ -1,8 +1,6 @@
 """tools/textpack.py: гарячі клавіші, FDF 1.31, завантаження upstream (мережа підмінена), кеш, --ref, дрейф розкладу."""
 import hashlib
-import io
 import json
-import zipfile
 from pathlib import Path
 
 import pytest
@@ -126,8 +124,9 @@ class Net:
 
     def __init__(self, files=FILES, root=LIGHT, head="a" * 40, full_root=FULL):
         self.files, self.root, self.head, self.full_root = files, root, head, full_root
-        self.calls = {"commit": 0, "tree": 0, "raw": 0, "zip": 0}
+        self.calls = {"commit": 0, "tree": 0, "raw": 0}
         self.broken: set[str] = set()
+        self.fail: list[Exception] = []              # наступні завантаження впадуть
 
     def json(self, url):
         if "/commits/" in url:
@@ -141,20 +140,12 @@ class Net:
 
     def download(self, url, dest):
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if "codeload" in url:
-            self.calls["zip"] += 1
-            buf = io.BytesIO()
-            with zipfile.ZipFile(buf, "w") as z:
-                for p, b in self.files.items():
-                    z.writestr(f"repo-{self.head}/{self.full_root}{p}", b)
-                z.writestr(f"repo-{self.head}/{self.full_root}../evil.txt", b"x")
-                z.writestr(f"repo-{self.head}/README.md", b"r")
-            data = buf.getvalue()
-        else:
-            self.calls["raw"] += 1
-            from urllib.parse import unquote
-            path = unquote(url.split(f"/{self.head}/", 1)[1])
-            data = self.files[path[len(self.root):]]
+        self.calls["raw"] += 1
+        from urllib.parse import unquote
+        path = unquote(url.split(f"/{self.head}/", 1)[1])
+        if self.fail:
+            raise self.fail.pop()
+        data = self.files[path[len(self.full_root if path.startswith(self.full_root) else self.root):]]
         dest.write_bytes(data)
         return hashlib.sha256(data).hexdigest(), len(data)
 
@@ -239,12 +230,31 @@ def test_layout_drift_fails_safe(net, files, root, msg):
         tp.get_upstream(tgt(), False, log=lambda *_: None)
 
 
-def test_full_variant_zip_extracts_only_wanted_dirs_safely(net):
+def test_full_variant_downloads_only_wanted_dirs(net, monkeypatch):
+    sizes = []
+    monkeypatch.setattr(tp, "announce", sizes.append)
     up = tp.get_upstream(tgt(), True, log=lambda *_: None)
     fd = up["files_dir"]
-    assert (fd / "classic/roc/human01.w3m").exists() and (fd / "movies/captions/a.srt").exists()
-    assert not (fd / "webui").exists() and not (fd.parent.parent / "evil.txt").exists() and not (fd / "../evil.txt").resolve().exists()
-    assert up["variant"] == "full" and net.calls["zip"] == 1 and not (fd.parent / "archive.zip").exists()
+    assert (fd / "classic/roc/human01.w3m").exists() and (fd / "movies/captions/a.srt").exists() and not (fd / "webui").exists()
+    got = [p for p in fd.rglob("*") if p.is_file()]
+    assert up["variant"] == "full" and net.calls["raw"] == len(got) and sizes == [sum(p.stat().st_size for p in got)]
+
+
+def test_unsafe_upstream_path_is_refused(net, tmp_path):
+    net.files = {**FILES, "UI/../../evil.txt": b"x"}
+    with pytest.raises(tp.TextPackError, match="небезпечний"):
+        tp.get_upstream(tgt(), True, log=lambda *_: None)
+    assert not list(tmp_path.rglob("evil.txt"))
+
+
+def test_dropped_connection_is_retried_but_not_forever(net, monkeypatch):
+    waits = []
+    monkeypatch.setattr(tp.time, "sleep", waits.append)
+    net.fail = [ConnectionError("обрив"), TimeoutError()]
+    assert tp.get_upstream(tgt(), False, log=lambda *_: None)["commit"] == net.head and len(waits) == 2
+    net.head, net.fail = "b" * 40, [ConnectionError("обрив")] * 9
+    with pytest.raises(ConnectionError):
+        tp.get_upstream(tgt(), False, log=lambda *_: None)
 
 
 def test_layout_drift_unknown_top_dir_reported(net, tmp_path):

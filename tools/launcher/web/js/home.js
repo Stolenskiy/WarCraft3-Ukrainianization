@@ -58,7 +58,7 @@ function ready() {
     text: ["Встановимо тексти, кампанії та озвучку. Оригінальні файли збережемо, тож усе можна повернути."],
     body: [
       h("div", { class: "row" }, btn("install", S.busy === "plan" ? "Починаємо…" : "Встановити українську", () => startPlan({ text: true, campaigns: true, voice: true }), { kind: "main big", ...off })),
-      h("p", { class: "hint" }, "Завантажимо близько 1 ГБ, це кілька хвилин. Перед записом у гру покажемо, що саме зміниться."),
+      h("p", { class: "hint" }, "Завантажимо близько 35 МБ і зберемо місії, це кілька хвилин. Перед записом у гру покажемо, що саме зміниться."),
       h("div", { class: "row quietly" }, btn("choose", "Обрати, що ставити", go("loc"), { kind: "quiet" }), btn("play", "Грати без змін", playGame, { kind: "quiet", ...off }))],
   };
   const missing = [!p.text.campaigns && "кампанії", !p.voice.installed && "озвучку"].filter(Boolean);

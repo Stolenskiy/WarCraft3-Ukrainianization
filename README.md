@@ -36,7 +36,7 @@ cd WarCraft3-Ukrainianization
 python3 tools/run.py install-all
 ```
 
-На Windows — `python` замість `python3`. Команда сама знаходить гру (інакше `--game "<тека гри>"`), завантажує переклад (~1 ГБ, один раз), показує план і питає
+На Windows — `python` замість `python3`. Команда сама знаходить гру (інакше `--game "<тека гри>"`), завантажує переклад (~35 МБ, один раз), показує план і питає
 дозволу перед записом. Прибрати: `python3 tools/run.py uninstall`. Перевірено на macOS; на справжній Windows ще ні.
 
 Окремі частини (приклад для Classic 1.31; `--target reforged|legacy` для інших; без `--apply` — лише план):

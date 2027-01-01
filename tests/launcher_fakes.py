@@ -68,6 +68,7 @@ class World:
         mp.setattr(textpack, "http_json", self.net.json)
         mp.setattr(textpack, "http_download", self.net.download)
         mp.setattr(downloads, "_downloader", lambda job: self.net.download)      # інакше hooked() пішов би у справжню мережу
+        mp.setattr(textpack, "RETRY_WAITS", ())
         mp.setattr(textpack, "casc_extract", lambda game, filt, out: [])
         mp.setattr(gm, "running", lambda game: self.running)
         mp.setattr(system, "local_files", lambda: self.allow)

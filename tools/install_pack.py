@@ -376,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("action", choices=("install", "uninstall"))
     ap.add_argument("--target", default="classic-1.31", choices=sorted(t["id"] for t in textpack.all_targets()))
     ap.add_argument("--parts", default="text,voice")
-    ap.add_argument("--full", action="store_true", help="з кампаніями (~1 ГБ)")
+    ap.add_argument("--full", action="store_true", help="з кампаніями (~35 МБ)")
     ap.add_argument("--ref", help="зафіксувати коміт/тег upstream (типово — найновіший main)")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--fdf-template", type=Path)

@@ -46,7 +46,7 @@ export function locScreen() {
     body: [blockNote(), h("ul", { class: "options slab" },
       option("text", { name: "Тексти й меню", text: "Інтерфейс, описи юнітів, здібностей і предметів, підказки з гарячими клавішами.", on: d.text, part: "text", state: p.text.installed && files(p.text.files) }),
       option("campaigns", { name: "Кампанії", text: kept ? "Місії обох кампаній. Оновлюються й прибираються разом із текстами."
-        : "Місії обох кампаній. Завантаження близько 1 ГБ, це кілька хвилин.", on: campaigns, locked: kept && d.text, state: kept && "встановлено" }),
+        : "Місії обох кампаній. Завантаження близько 35 МБ, ще кілька хвилин на збирання.", on: campaigns, locked: kept && d.text, state: kept && "встановлено" }),
       option("voice", { name: "Озвучка", text: "Юніти говорять голосами людей зі спільноти.", on: d.voice, part: "voice", state: p.voice.installed && lines(p.voice.files), extra: d.voice ? voiceList() : null }))],
     foot: [h("p", { class: "hint" }, !any ? "Оберіть хоча б одну частину." : !voiceReady ? "Оберіть голос, у якому є репліки, або вимкніть озвучку." : "Поки що у грі нічого не змінюємо."),
       btn("plan", S.busy === "plan" ? "Починаємо…" : fresh && any ? "Перевірити оновлення" : "Показати, що зміниться",

@@ -86,7 +86,7 @@ def main(a, setup, install) -> int:
         parts.append("voice")
     ref = json.loads((ROOT / f"data/targets/{TARGET}.json").read_text(encoding="utf-8"))["tested_ref"]
     args = {"target": TARGET, "parts": ",".join(parts), "full": True, "ref": ref, "fdf_template": None, "fonts_from": None}
-    print("\n2/3 Завантажую переклад і збираю місії (уперше ~1 ГБ і кілька хвилин)…", flush=True)
+    print("\n2/3 Завантажую переклад і збираю місії (уперше ~35 МБ і кілька хвилин)…", flush=True)
     if install(Namespace(**args, apply=False)):
         return 1
     if not a.yes and not confirm():

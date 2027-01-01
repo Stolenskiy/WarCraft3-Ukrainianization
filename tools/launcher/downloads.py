@@ -1,5 +1,6 @@
-"""Хід і скасування підготовки перекладу: на час завдання підміняємо три функції textpack (сам textpack не змінюємо).
+"""Хід і скасування підготовки перекладу: на час завдання підміняємо функції textpack (сам textpack не змінюємо).
 
+  announce        — скільки всього мегабайтів;
   http_download   — мегабайти в Job, скасування між порціями, перевірка довжини;
   casc_extract    — файли гри читаються в тимчасову теку й переносяться цілими теками: textpack вважає наявну теку
                     готовою, тож обірване читання інакше лишило б неповний кеш назавжди;
@@ -7,7 +8,7 @@
 Підміна діє лише для потоку завдання: студія в цьому ж процесі користується справжніми функціями.
 
 Обірване завантаження: textpack.fetch пише в `<варіант>.part` і переносить теку в кеш лише цілою, а файли звіряє
-(git sha1; у zip — CRC). Гіршого за зайве місце на диску не буває; `.part` прибирає drop_partial().
+(git sha1). Гіршого за зайве місце на диску не буває; `.part` прибирає drop_partial().
 """
 from __future__ import annotations
 
@@ -43,33 +44,30 @@ def _graft(src: Path, dst: Path) -> None:
         os.replace(src, dst)
 
 
+def _announcer(job: Job) -> Callable:
+    return lambda total_bytes: job.step("Завантажую переклад", total=max(1, round(total_bytes / MB)), unit="MB")
+
+
 def _downloader(job: Job) -> Callable:
     got = 0
 
     def download(url: str, dest: Path) -> tuple[str, int]:
         nonlocal got
-        if job.unit != "MB":
-            job.step("Завантажую переклад", unit="MB")
         job.check()
         dest.parent.mkdir(parents=True, exist_ok=True)
         h, n = hashlib.sha256(), 0
         req = urllib.request.Request(url, headers={"User-Agent": textpack.UA})
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r, open(dest, "wb") as f:
             size = int(r.headers.get("Content-Length") or 0)
-            archive = dest.name == "archive.zip"      # решта — десятки малих файлів: спільного обсягу не знаємо
-            if archive and size:
-                job.total = max(1, size // MB)
             while chunk := r.read1(CHUNK):
                 job.check()
                 f.write(chunk)
                 h.update(chunk)
                 n += len(chunk)
-                got += len(chunk)
-                job.done = got // MB
+                job.done = (got + n) // MB
         if size and n != size:
             raise ConnectionError(f"отримано {n} із {size} байтів")
-        if archive:
-            job.step("Розпаковую переклад")
+        got += n                                      # лише цілі файли: повтор обірваного не рахується двічі
         return h.hexdigest(), n
     return download
 
@@ -104,7 +102,8 @@ def _map_builder(job: Job, real: Callable) -> Callable:
 @contextmanager
 def hooked(job: Job) -> Iterator[None]:
     me = threading.get_ident()
-    spots = [(textpack, "http_download", _downloader(job)),
+    spots = [(textpack, "announce", _announcer(job)),
+             (textpack, "http_download", _downloader(job)),
              (textpack, "casc_extract", _extractor(job, textpack.casc_extract)),
              (campaign131, "build_map", _map_builder(job, campaign131.build_map))]
     old = [(mod, name, getattr(mod, name)) for mod, name, _ in spots]

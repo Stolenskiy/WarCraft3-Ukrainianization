@@ -225,7 +225,7 @@ def test_cancel_stops_download_and_leaves_no_cache(c, w, slow_site, monkeypatch)
         if (job["done"] or 0) >= 3:
             break
         threading.Event().wait(0.01)
-    assert job["unit"] == "MB" and job["total"] is None and job["phase"] == "Завантажую переклад", job
+    assert job["unit"] == "MB" and job["total"] >= 1 and job["phase"] == "Завантажую переклад", job
     c("/api/job/cancel", {"id": job["id"]})
     assert c.wait(job)["state"] == "cancelled"
     cache = textpack.cache_root()
@@ -235,9 +235,9 @@ def test_cancel_stops_download_and_leaves_no_cache(c, w, slow_site, monkeypatch)
 def test_truncated_download_is_an_error(slow_site, tmp_path):
     job = jobs.Job("plan", False)
     with pytest.raises(ConnectionError):
-        lf.real_downloader(job)(slow_site + "length", tmp_path / "archive.zip")
-    assert job.total == 5
+        lf.real_downloader(job)(slow_site + "length", tmp_path / "a")
     assert lf.real_downloader(job)(slow_site + "plain", tmp_path / "b")[1] == 3_000_000
+    assert job.done == 3                                      # обірваний файл у лічильник не пішов
 
 
 def test_interrupted_game_read_leaves_no_partial_cache(tmp_path):
