@@ -28,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python -I` не додає теку скрипта
 import install_pack as ip  # noqa: E402
 import install_voices as iv  # noqa: E402
-from skinpack import SkinError, conflicts, import_pack, key, pack_files, packs, remove_pack, skins_dir  # noqa: E402
+from skinpack import SkinError, conflicts, cosmetic, import_pack, key, pack_files, packs, remove_pack, skins_dir  # noqa: E402
 
 __all__ = ["SkinError", "apply", "conflicts", "import_pack", "installed", "packs", "plan", "remove_pack", "skins_dir", "uninstall"]
 NS = "Backups/ua-skins"
@@ -169,7 +169,8 @@ def _compute(game: Path, man: dict, wanted: dict[str, tuple[str, Path, str]]) ->
         rel = known.get(k) or _actual(game, rel0, seen)
         t, (why, links) = game / rel, parents(rel)
         old = None if links else man["files"].get(rel)       # теку знову зробили посиланням — нашого файлу там немає
-        why = ("цей файл ставить український текст або озвучка" if k in owned else ip.lan_forbidden(rel) or why
+        lan = None if cosmetic(rel, src) else ip.lan_forbidden(rel)
+        why = ("цей файл ставить український текст або озвучка" if k in owned else lan or why
                or ("у грі це тека" if t.is_dir() else None))
         if why:
             pl.skipped.append({"rel": rel, "pack": pack, "reason": why})

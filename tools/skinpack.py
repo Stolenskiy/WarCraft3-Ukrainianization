@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -29,6 +30,9 @@ EXTS = (".blp", ".dds", ".tga", *MODELS)
 TOPS = frozenset(("abilities", "buildings", "doodads", "environment", "objects", "replaceabletextures", "sharedmodels",
                   "terrainart", "textures", "ui", "units"))
 MAX_FILES, MAX_BYTES, MAX_REL = 40_000, 6 * 1024**3, 200   # повний набір моделей Reforged для 1.31 — 11 тис. файлів, 3,4 ГБ
+# Єдиний дозволений .slk: таблиця скель із набору моделей Reforged. Звірено з оригіналом 1.31.1: різниться лише стовпець texFile
+# (назва текстури), ігрові значення ті самі (ADR 0008). Будь-який інший вміст під цією назвою — заборонений, як усі .slk.
+CLIFFS = {"terrainart/clifftypes.slk": (7414, 0x734a37d2, "3c7c75d486254d1f00babec0070ae9c18529b78484d90b22ab8d22105fe88078")}
 MAX_SKIPPED = 200                                          # стільки пропущених показуємо; решта — одним рядком
 MPQ, ARCHIVES, IMAGES = (".mpq", ".w3x", ".w3m"), (".zip", ".rar", ".7z"), (".png", ".jpg", ".jpeg", ".bmp", ".psd", ".gif")
 PREVIEWS = {"preview.png": b"\x89PNG\r\n\x1a\n", "preview.jpg": b"\xff\xd8\xff", "preview.jpeg": b"\xff\xd8\xff"}
@@ -62,12 +66,22 @@ def _bad_part(p: str) -> bool:
     return bool(re.search(r'[<>:"|?*\\/]', p)) or p[-1] in ". " or bool(RESERVED.match(p))
 
 
+def cosmetic(rel: str, src: object) -> bool:
+    """Чи це дозволена таблиця скель. В архіві видно лише розмір і CRC; після розпакування вміст звіряється за sha256."""
+    size, crc, sha = CLIFFS.get(key(rel), (0, 0, ""))
+    if isinstance(src, zipfile.ZipInfo):
+        return bool(sha) and (src.file_size, src.CRC) == (size, crc)
+    return bool(sha) and isinstance(src, Path) and src.stat().st_size == size and hashlib.sha256(src.read_bytes()).hexdigest() == sha
+
+
 def _why_not(name: str, parts: list[str], src: object, top: int | None) -> str | None:
     ext = os.path.splitext(parts[-1])[1].lower()
     if _unsafe(name, parts):
         return "небезпечний шлях"
     if src is None:
         return "це посилання, а не файл"
+    if top is not None and cosmetic("/".join(parts[top:]), src):
+        return None
     if ext in MPQ + ARCHIVES:
         return "архів усередині пакета — розпакуйте його окремо"
     if ext in IMAGES:

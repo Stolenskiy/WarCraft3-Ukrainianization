@@ -1,11 +1,13 @@
 """tools/skins.py і tools/skinpack.py на тимчасовій «грі»: імпорт чужих пакетів, встановлення, порядок, відкат, спільні теки з текстом
 і озвучкою, збій посеред запису, зловмисні архіви."""
+import hashlib
 import importlib
 import json
 import os
 import stat
 import struct
 import zipfile
+import zlib
 from pathlib import Path
 
 import install_pack as ip
@@ -281,6 +283,26 @@ def test_same_content_as_game_is_not_touched(world):
     before = tree(game)
     a = add(world, "a", {FOOT: b"ORIG-FOOT", f"{GRUNT}/grunt.mdx": b"MOD-GRUNT"})
     assert skins.apply(root, game, [a])["unchanged"] == 2 and tree(game) == before and skins.installed(game) == {"packs": [a], "files": 0}
+
+
+def test_only_the_pinned_cliff_table_is_allowed(world, monkeypatch):
+    """ADR 0008: єдиний .slk, який можна ставити, — таблиця скель із відомим вмістом; підробка з тією ж назвою не проходить."""
+    root, game, tmp = world
+    good, rel = b"ID;PWXL;N;E cliffs", "TerrainArt/CliffTypes.slk"
+    monkeypatch.setitem(skinpack.CLIFFS, rel.lower(), (len(good), zlib.crc32(good), hashlib.sha256(good).hexdigest()))
+    before = tree(game)
+    a = skins.import_pack(root, mkzip(tmp / "a.zip", {rel: good, "TerrainArt/x.blp": b"1", "Units/UnitData.slk": good}))
+    assert a["files"] == 2 and [s["rel"] for s in a["skipped"]] == ["Units/UnitData.slk"]
+    skins.apply(root, game, [a["id"]])
+    assert (game / rel).read_bytes() == good and (game / "Units/UnitData.slk").read_bytes() == b"SLK"
+    skins.uninstall(game)
+    assert tree(game) == before
+    evil = bytes(len(good))                                       # той самий розмір, інший вміст
+    b = skins.import_pack(root, mkzip(tmp / "b.zip", {rel: evil, "TerrainArt/x.blp": b"1"}))
+    assert b["files"] == 1 and b["skipped"][0]["rel"] == rel
+    put(root / "skins" / a["id"], {rel: evil})                    # підмінили вже після імпорту
+    skins.apply(root, game, [a["id"]])
+    assert not (game / rel).exists()
 
 
 def test_forbidden_and_owned_files_never_written(world):
