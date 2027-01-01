@@ -66,6 +66,20 @@ def test_campaigns_use_full_variant(c, w, monkeypatch):
     assert seen == [(True, w.net.head)]
 
 
+@pytest.mark.parametrize("order", [["text", "voice", "skins"], ["skins", "text", "voice"]])
+def test_text_voice_and_skins_together(c, w, tmp_path, order):
+    """Усе разом із справжнім рушієм скінів: прибирання окремими кроками в різному порядку повертає гру."""
+    lf.skin_pack(tmp_path / "pack", {"Units/Orc/Peon/peon.blp": b"SKIN"})
+    before = lf.tree(w.game)
+    sid = c("/api/skins/import", {"path": str(tmp_path / "pack")})[1]["packs"][0]["id"]
+    assert c.run("/api/skins/apply", {"enabled": [sid], "ack_network": True})["state"] == "done"
+    assert c.run("/api/apply", {"id": c.run("/api/plan", ALL)["id"]})["state"] == "done"
+    assert all(p["installed"] for p in c("/api/state")[1]["parts"].values())
+    for part in order:
+        assert c.run("/api/uninstall", {"parts": [part]})["state"] == "done"
+    assert lf.tree(w.game) == before
+
+
 # ---------------------------------------------------------------- відмови
 @pytest.mark.parametrize("spoil,part", [
     (lambda w, mp: (w.game / "_retail_").mkdir(), "Reforged"),
@@ -162,7 +176,7 @@ def slow_site():
             except OSError:
                 pass
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=srv.serve_forever, args=(0.02,), daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}/"
     release.set()
     srv.shutdown()

@@ -1,7 +1,6 @@
-"""Спільне для test_launcher_*: фейкова гра, підмінений upstream, фейковий модуль skins, HTTP-клієнт. Мережі, Chrome і гри не треба."""
+"""Спільне для test_launcher_*: фейкова гра, підмінений upstream, пакет скінів, HTTP-клієнт. Мережі, Chrome і гри не треба."""
 import hashlib
 import json
-import sys
 import time
 import types
 import urllib.error
@@ -76,7 +75,6 @@ class World:
         mp.setattr(system, "launch", self.launched.append)
         mp.setattr("opener.open_dir", lambda p: self.opened.append(Path(p)) or True)
         mp.setattr("webbrowser.open", lambda u: self.opened.append(u) or True)
-        mp.setitem(sys.modules, "skins", fake_skins())
         wav = self.root / "voice.wav"
         wav.write_bytes(b"RIFF-voice")
         mp.setattr(voices, "build_sources", lambda root: {VOICE_REL: wav})
@@ -92,62 +90,12 @@ class World:
         return True
 
 
-def fake_skins():
-    """Модуль із підписами контракту: один файл на пакет, маніфест у Backups/ua-skins."""
-    m = types.ModuleType("skins")
-
-    class SkinError(Exception):
-        pass
-
-    def skins_dir(root):
-        return root / "skins"
-
-    def packs(root):
-        d = skins_dir(root)
-        return [{"id": p.name, "title": p.name, "author": "", "description": "", "files": 1, "size_mb": 0.1, "preview": "preview.png",
-                 "skipped": [], "has_models": False} for p in sorted(d.iterdir()) if p.name[0] != "."] if d.is_dir() else []
-
-    def import_pack(root, src):
-        if not src.is_dir():
-            raise SkinError("у теці немає скінів")
-        d = skins_dir(root) / src.name
-        d.mkdir(parents=True)
-        (d / "preview.png").write_bytes(b"\x89PNG\r\n\x1a\nx")
-        return {"id": src.name}
-
-    def remove_pack(root, id):
-        (skins_dir(root) / ".trash").mkdir(exist_ok=True)
-        (skins_dir(root) / id).rename(skins_dir(root) / ".trash" / id)
-
-    def man(game):
-        return game / "Backups/ua-skins/manifest.json"
-
-    def apply(root, game, ids, on_progress=None):
-        man(game).parent.mkdir(parents=True, exist_ok=True)
-        man(game).write_text(json.dumps(ids), encoding="utf-8")
-        (game / "Textures").mkdir(exist_ok=True)
-        for n, i in enumerate(ids, 1):
-            (game / "Textures" / f"{i}.blp").write_bytes(b"BLP")
-            on_progress(n, len(ids))
-        return {"installed": len(ids), "removed": 0, "unchanged": 0, "skipped": []}
-
-    def installed(game):
-        ids = json.loads(man(game).read_text(encoding="utf-8")) if man(game).is_file() else []
-        return {"packs": ids, "files": len(ids)}
-
-    def uninstall(game):
-        ids = installed(game)["packs"]
-        for i in ids:
-            (game / "Textures" / f"{i}.blp").unlink()
-        if ids:
-            (game / "Textures").rmdir()
-        man(game).unlink(missing_ok=True)
-        return {"removed": len(ids), "restored": 0, "kept": []}
-
-    m.conflicts = lambda root, ids: {}
-    for f in (SkinError, skins_dir, packs, import_pack, remove_pack, apply, installed, uninstall):
-        setattr(m, f.__name__, f)
-    return m
+def skin_pack(d: Path, files: dict[str, bytes]) -> Path:
+    """Тека, як її качають гравці: файли скіна й картинка."""
+    for rel, data in {"preview.png": b"\x89PNG\r\n\x1a\nx", **files}.items():
+        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+        (d / rel).write_bytes(data)
+    return d
 
 
 class Client:

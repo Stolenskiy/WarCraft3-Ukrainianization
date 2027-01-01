@@ -1,5 +1,6 @@
 """tools/launcher: версія гри, проба запису, один запущений лаунчер, режими старту, Windows-гілки (підмінені), студія й оригінали."""
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -349,7 +350,7 @@ def test_build_refs_uses_data_home(tmp_path):
     """Дані — у WC3UA_ROOT, а casc_read.py — поруч зі скриптом (у зібраній програмі це різні місця)."""
     code = (f"import sys; sys.path.insert(0, {str(REPO / 'tools')!r}); import build_refs as b, subprocess\n"
             "b.subprocess.run = lambda cmd, **k: print(cmd[1]) or sys.exit(7)\nprint(b.ROOT)\nsys.argv = ['x']\nb.main()")
-    env = {**lf.sys.modules["os"].environ, "WC3UA_ROOT": str(tmp_path), "WC3_GAME_ROOT": str(lf.make_game(tmp_path / "g")), "PYTHONUTF8": "1"}
+    env = {**os.environ, "WC3UA_ROOT": str(tmp_path), "WC3_GAME_ROOT": str(lf.make_game(tmp_path / "g")), "PYTHONUTF8": "1"}
     (tmp_path / "data").mkdir()
     (tmp_path / "data/inventory-units.csv").write_bytes((REPO / "data/inventory-units.csv").read_bytes())
     r = subprocess.run([sys.executable, "-I", "-c", code], env=env, capture_output=True, text=True, encoding="utf-8")

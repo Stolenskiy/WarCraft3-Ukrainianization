@@ -35,11 +35,12 @@ sys.path.insert(0, str(HERE))   # `python -I` не додає теку скри�
 ROOT = HERE.parent
 
 # Must match the Makefile (CORE_TESTS_A..D) — checked by tests/test_run.py. Four groups keep verify under 20 s.
-CORE_TESTS_A = ["tests/test_studio_core.py", "tests/test_eq.py", "tests/test_install_voices.py", "tests/test_docs_sync.py"]
+CORE_TESTS_A = ["tests/test_studio_core.py", "tests/test_eq.py", "tests/test_install_voices.py", "tests/test_docs_sync.py",
+                "tests/test_launcher_system.py", "tests/test_launcher_api.py"]
 CORE_TESTS_B = ["tests/test_studio_proc.py", "tests/test_ai_autofit.py", "tests/test_character.py", "tests/test_skins.py"]
 CORE_TESTS_D = ["tests/test_voices.py", "tests/test_guard_no_audio.py", "tests/test_doctor.py", "tests/test_game_root_api.py",
                 "tests/test_module_maps.py", "tests/test_docs_index.py",
-                "tests/test_launcher_api.py", "tests/test_launcher_install.py", "tests/test_launcher_system.py"]
+                "tests/test_launcher_install.py"]
 # нове (кросплатформа) — теж швидке, входить у verify
 CORE_TESTS_C = ["tests/test_gameconf.py", "tests/test_windows.py", "tests/test_run.py",
                 "tests/test_textpack.py", "tests/test_text_overrides.py", "tests/test_repack_merge.py", "tests/test_install_pack.py",

@@ -1,5 +1,6 @@
 """tools/launcher: HTTP — захист, кожен маршрут (успіх і відмова), одне завдання за раз. Без мережі, Chrome і гри (launcher_fakes)."""
 import json
+import sys
 import threading
 from urllib.parse import quote
 
@@ -182,34 +183,91 @@ def test_voices(c, w, monkeypatch):
     err(c("/api/voices/choice", {"default": ["x"]}), 400, "немає автора")
 
 
-def test_skins_round_trip(c, w, tmp_path):
-    before = lf.tree(w.game)
-    for n in ("Ельфи й тіні", "b"):
-        (tmp_path / n).mkdir()
-    assert c("/api/skins")[1]["packs"] == []
+@pytest.fixture
+def packs(c, w, tmp_path):
+    """Два імпортовані пакети, що ділять один файл; → їхні id."""
+    foot = "Units/Human/Footman/Footman.blp"
+    lf.skin_pack(tmp_path / "Ельфи й тіні", {foot: b"ELF", "Textures/a.blp": b"A"})
+    lf.skin_pack(tmp_path / "b", {foot: b"B"})
     w.dialogs.answer = str(tmp_path / "Ельфи й тіні")
-    c("/api/skins/import", {"pick": "folder"})
+    first = c("/api/skins/import", {"pick": "folder"})[1]["packs"][0]["id"]
     code, s = c("/api/skins/import", {"path": str(tmp_path / "b")})
     assert code == 200 and len(s["packs"]) == 2 and not any(p["enabled"] or p["installed"] for p in s["packs"])
-    assert s["packs"][0]["preview"] == "preview.png"
-    code, h, body = c.raw("/skins/" + quote("Ельфи й тіні") + "/preview")
-    assert code == 200 and h["Content-Type"] == "image/png" and body.startswith(b"\x89PNG") and c.raw("/skins/..%2f/preview")[0] == 404
-    err(c("/api/skins/apply", {"enabled": ["b"]}), 400, "мережі")
+    return first, next(p["id"] for p in s["packs"] if p["id"] != first)
+
+
+def test_skins_round_trip(c, w, packs):
+    first, second = packs
+    before, foot = lf.tree(w.game), w.game / "Units/Human/Footman/Footman.blp"
+    err(c("/api/skins/apply", {"enabled": [second]}), 400, "мережі")
     err(c("/api/skins/apply", {"enabled": ["nope"], "ack_network": True}), 400, "застарів")
-    job = c.run("/api/skins/apply", {"enabled": ["Ельфи й тіні", "b"], "ack_network": True})
-    assert job["state"] == "done" and job["kind"] == "skins" and job["result"]["installed"] == 2
-    s = c("/api/skins")[1]
-    assert [p["id"] for p in s["packs"] if p["enabled"] and p["installed"]] == ["Ельфи й тіні", "b"]
-    assert c("/api/state")[1]["parts"]["skins"] == {"installed": ["Ельфи й тіні", "b"], "files": 2}
-    err(c("/api/skins/remove", {"id": "b"}), 400, "зараз у грі")
-    assert c.run("/api/uninstall", {"parts": ["skins"]})["result"]["skins"]["removed"] == 2 and lf.tree(w.game) == before
+    for order, top in (([second, first], b"ELF"), ([first, second], b"B")):                 # останній перемагає
+        job = c.run("/api/skins/apply", {"enabled": order, "ack_network": True})
+        assert job["state"] == "done" and job["kind"] == "skins" and foot.read_bytes() == top, job
+        s = c("/api/skins")[1]
+        assert [p["id"] for p in s["packs"] if p["enabled"] and p["installed"]] == order == s["installed"]
+        assert s["packs"][0]["conflicts"] == [{"with": order[1], "files": 1}]
+    assert c("/api/state")[1]["parts"]["skins"] == {"installed": [first, second], "files": 2}
+    err(c("/api/skins/remove", {"id": second}), 400, "зараз у грі")
+    job = c.run("/api/uninstall", {"parts": ["skins"]})
+    assert job["result"]["skins"] == {"removed": 2, "restored": 0, "kept": []} and lf.tree(w.game) == before
     assert not any(p["enabled"] for p in c("/api/skins")[1]["packs"])
-    assert len(c("/api/skins/remove", {"id": "b"})[1]["packs"]) == 1
+    assert len(c("/api/skins/remove", {"id": second})[1]["packs"]) == 1
+    err(c("/api/skins/remove", {"id": second}), 400, "немає такого пакета")
+
+
+def test_skins_off_restores_original_and_reports_foreign_edit(c, w, packs):
+    foot = w.game / "Units/Human/Footman/Footman.blp"
+    foot.parent.mkdir(parents=True)
+    foot.write_bytes(b"ORIG")
+    on, off = ({"enabled": ids, "ack_network": True} for ids in ([packs[0]], []))
+    c.run("/api/skins/apply", on)
+    assert c.run("/api/skins/apply", off)["state"] == "done" and foot.read_bytes() == b"ORIG"
+    c.run("/api/skins/apply", on)
+    foot.write_bytes(b"PLAYER")
+    job = c.run("/api/uninstall", {"parts": ["skins"]})
+    assert foot.read_bytes() == b"PLAYER" and "Footman.blp" in job["log"][0]
+
+
+def test_skin_preview(c, w, packs, monkeypatch, tmp_path):
+    import skins
+    url, folder = f"/skins/{quote(packs[0])}/preview", w.root / "skins" / packs[0]
+    assert c("/api/skins")[1]["packs"][0]["preview"] == "preview.png"                       # контракт: ім'я файлу, не адреса
+    code, h, body = c.raw(url)
+    assert code == 200 and h["Content-Type"] == "image/png" and body.startswith(b"\x89PNG")
+    for bad in ("nope", "..", "..%2f" + quote(packs[0]), ".trash", "%00", ""):
+        assert c.raw(f"/skins/{bad}/preview")[0] == 404, bad
+    (tmp_path / "secret.png").write_bytes(b"x")
+    for name in ("../secret.png", str(tmp_path / "secret.png"), "skin.json", "", None, 5):
+        w.svc.memo.clear()
+        monkeypatch.setattr(skins, "packs", lambda root, n=name: [{"id": packs[0], "preview": n}])
+        assert c.raw(url)[0] == 404, name
+    (folder / "preview.png").unlink()
+    (folder / "preview.png").symlink_to(tmp_path / "secret.png")
+    monkeypatch.setattr(skins, "packs", lambda root: [{"id": packs[0], "preview": "preview.png"}])
+    w.svc.memo.clear()
+    assert c.raw(url)[0] == 404
+
+
+def test_long_import_does_not_block_reading(c, w, monkeypatch):
+    import skins
+    inside, gate = threading.Event(), threading.Event()
+    monkeypatch.setattr(skins, "import_pack", lambda root, src: inside.set() or gate.wait(10))
+    t = threading.Thread(target=c, args=("/api/skins/import", {"path": "x"}))
+    t.start()
+    try:
+        assert inside.wait(5) and c("/api/state")[0] == c("/api/skins")[0] == 200
+        err(c("/api/uninstall", {"parts": ["skins"]}), 409, "триває")
+    finally:
+        gate.set()
+        t.join(5)
+    assert c.run("/api/uninstall", {"parts": ["skins"]})["state"] == "done"
 
 
 def test_skins_errors(c, w, monkeypatch, tmp_path):
-    err(c("/api/skins/import", {"path": str(tmp_path / "немає")}), 400, "немає скінів")
-    monkeypatch.setitem(lf.sys.modules, "skins", None)
+    assert c("/api/skins/import", {"path": str(tmp_path / "немає")})[0] == 400
+    assert c("/api/skins/import", {"pick": "zip"})[0] == 200                                # діалог скасовано
+    monkeypatch.setitem(sys.modules, "skins", None)
     err(c("/api/skins"), 400, "немає скінів")
     assert c("/api/state")[0] == 200
 
