@@ -210,11 +210,17 @@ def skip_reverse_dns() -> None:
 
 
 def windows_setup(bundle: Path) -> None:
-    """Windows: без миготіння консольних вікон ffmpeg; зняти «файл з інтернету» з власних DLL (інакше .NET їх не завантажить)."""
-    init = subprocess.Popen.__init__
+    """Windows: дочірні програми без миготіння консолі й без нашої теки DLL (PyInstaller додає її, а гра успадкувала б);
+    зняти «файл з інтернету» з власних DLL (інакше .NET не завантажить їх і вікна не буде)."""
+    import ctypes
+    init, set_dll_directory = subprocess.Popen.__init__, ctypes.windll.kernel32.SetDllDirectoryW
 
     def quiet_init(self, *args, creationflags: int = 0, **kwargs):
-        init(self, *args, creationflags=creationflags or subprocess.CREATE_NO_WINDOW, **kwargs)
+        set_dll_directory(None)
+        try:
+            init(self, *args, creationflags=creationflags or subprocess.CREATE_NO_WINDOW, **kwargs)
+        finally:
+            set_dll_directory(str(bundle))
 
     subprocess.Popen.__init__ = quiet_init
     for dll in bundle.rglob("*.dll"):

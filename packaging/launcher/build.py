@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import sysconfig
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -265,6 +266,18 @@ def pack(folder: Path, out: Path) -> None:
                 z.write(p, p.relative_to(folder.parent).as_posix())
 
 
+def neutral_sysconfig(into: Path) -> None:
+    """Копія _sysconfigdata без шляху інтерпретатора: uv вписує туди домашню теку збирача, а PyInstaller пакує модуль стисненим."""
+    shutil.rmtree(into, ignore_errors=True)
+    into.mkdir(parents=True)
+    spec = None if sys.platform.startswith("win") else importlib.util.find_spec(sysconfig._get_sysconfigdata_name())
+    if spec:
+        text = Path(spec.origin).read_text(encoding="utf-8")
+        for prefix in {sys.base_prefix, os.path.realpath(sys.base_prefix)}:
+            text = text.replace(prefix, "/python")
+        (into / Path(spec.origin).name).write_text(text, encoding="utf-8")
+
+
 def build(ffmpeg_dir: Path | None) -> Path:
     t, ver = target(), git_version()
     files = app_files([f for f in git("ls-files", "-z").split("\0") if f])
@@ -277,7 +290,8 @@ def build(ffmpeg_dir: Path | None) -> Path:
     work = WORK / t
     stage(files, work / "stage/app")
     (work / "stage/build-info.json").write_text(json.dumps({"version": ver, "target": t, "modules": modules}, indent=1), encoding="utf-8")
-    config = {"name": NAME, "bundle_id": BUNDLE_ID, "version": ver, "numeric": numeric_version(ver), "macos_min": MACOS_MIN,
+    neutral_sysconfig(work / "neutral")
+    config = {"name": NAME, "neutral": str(work / "neutral"), "bundle_id": BUNDLE_ID, "version": ver, "numeric": numeric_version(ver), "macos_min": MACOS_MIN,
               "stage": str(work / "stage"), "ffmpeg": str(ff), "modules": modules, "notices": str(work / "THIRD-PARTY-NOTICES.txt")}
     (work / "config.json").write_text(json.dumps(config), encoding="utf-8")
     shutil.rmtree(work / "dist", ignore_errors=True)

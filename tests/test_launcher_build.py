@@ -4,6 +4,8 @@ import io
 import json
 import subprocess
 import sys
+import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
@@ -264,6 +266,20 @@ def test_content_problems_finds_leaks(tmp_path, monkeypatch):
     for part in ("немає в git: app/data/local/settings.json", "відрізняється від репозиторію: app/tools/gameconf.py", "приватна тека",
                  "аудіо або ресурс гри: _internal/hidden.dat", "note.bin"):
         assert part in bad
+
+
+def test_content_problems_looks_inside_compressed_code(tmp_path, monkeypatch):
+    """PyInstaller стискає модулі: шлях збирача в них не видно простим пошуком по файлу."""
+    product = tmp_path / "WC3UA"
+    (product / "_internal/app").mkdir(parents=True)
+    monkeypatch.setattr(smoke, "personal_strings", lambda: [b"/Users/someone"])
+    exe = smoke.executable(product)
+    exe.write_bytes(b"\x78\x9cMZ" + zlib.compress(b"ok") + b"..")
+    assert smoke.content_problems(product) == []
+    exe.write_bytes(b"MZ" + zlib.compress(b"import /Users/someone/lib") + b"..")
+    with zipfile.ZipFile(product / "_internal/base_library.zip", "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("m.pyc", b"/Users/someone/lib" * 9)
+    assert len(smoke.content_problems(product)) == 2
 
 
 def test_ffmpeg_download_is_verified(tmp_path, monkeypatch):

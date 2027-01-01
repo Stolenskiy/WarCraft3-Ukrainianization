@@ -16,6 +16,7 @@ exe_name = "ffmpeg.exe" if win else "ffmpeg"
 
 a = Analysis(
     [os.path.join(SPECPATH, "entry.py")],
+    pathex=[cfg["neutral"]],                 # раніше за stdlib: _sysconfigdata без шляхів збирача (build.neutral_sysconfig)
     binaries=[(os.path.join(cfg["ffmpeg"], exe_name), "bin")],
     hiddenimports=cfg["modules"],
     excludes=[m for m in ("tkinter", "test", "idlelib", "lib2to3", "pip", "setuptools", "wheel", "pkg_resources", "PyInstaller")

@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,6 +46,20 @@ def personal_strings() -> list[bytes]:
     return [w.encode(enc) for w in words for enc in ("utf-8", "utf-16-le")]
 
 
+def inflated(path: Path, data: bytes) -> bytes:
+    """Вміст разом зі стисненим: код Python у бінарнику PyInstaller (кожен модуль — потік zlib) і в .zip інакше не видно."""
+    parts = [data]
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as z:
+            parts += [z.read(n) for n in z.namelist()]
+    for m in re.finditer(rb"\x78[\x01\x5e\x9c\xda]", data):
+        try:
+            parts.append(zlib.decompressobj().decompress(data[m.start():], 1 << 24))
+        except zlib.error:
+            pass
+    return b"\0".join(parts)
+
+
 def content_problems(product: Path) -> list[str]:
     """Заборонене у вмісті: не з git у app/, аудіо й ресурси гри, приватні теки, особисті дані, посилання назовні."""
     tracked = set(subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True, check=True).stdout.decode("utf-8").split("\0"))
@@ -69,6 +84,8 @@ def content_problems(product: Path) -> list[str]:
         media = p.suffix.lower().lstrip(".") in MEDIA or data.startswith(MAGIC) or (data[:4] == b"RIFF" and data[8:12] == b"WAVE")
         if media and not (mine and VOICE.fullmatch(mine)):
             bad.append(f"аудіо або ресурс гри: {rel}")
+        if p == executable(product) or p.suffix in (".zip", ".pkg"):
+            data = inflated(p, data)
         bad += [f"особисті дані збирача ({w.decode('utf-8', 'ignore')[:3]}…): {rel}" for w in private if w in data]
     return bad
 
