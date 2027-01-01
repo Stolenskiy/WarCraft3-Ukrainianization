@@ -197,6 +197,18 @@ def set_environment(bundle: Path, home: Path, version: str) -> None:
             os.environ["SSL_CERT_FILE"] = certifi.where()
 
 
+def skip_reverse_dns() -> None:
+    """HTTPServer.server_bind питає ім'я хоста для 127.0.0.1 (getfqdn), а для .app macOS тримає цей запит ≈35 с. Ім'я нікому не потрібне."""
+    import http.server
+    import socketserver
+
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+    http.server.HTTPServer.server_bind = server_bind
+
+
 def windows_setup(bundle: Path) -> None:
     """Windows: без миготіння консольних вікон ffmpeg; зняти «файл з інтернету» з власних DLL (інакше .NET їх не завантажить)."""
     init = subprocess.Popen.__init__
@@ -258,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
                        keep_streams=bool(request) or "--smoke" in argv or "--self-check" in argv)
         info = json.loads((bundle / "build-info.json").read_text(encoding="utf-8"))
         set_environment(bundle, home, info["version"])
+        skip_reverse_dns()
         if sys.platform.startswith("win"):
             windows_setup(bundle)
         if request:

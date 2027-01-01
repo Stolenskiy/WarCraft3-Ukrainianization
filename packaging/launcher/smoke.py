@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -126,7 +127,7 @@ def run_checks(archive: Path, tmp: Path) -> int:
     problems = content_problems(product)
     check("вміст: лише дозволене", not problems, "\n     ".join(problems[:30]))
     notices = (bundle / "THIRD-PARTY-NOTICES.txt").read_text(encoding="utf-8")
-    check("ліцензії сторонніх компонентів", all(w in notices for w in ("ffmpeg.org/releases", "PyCASC", "pywebview", "pyinstaller", "OpenSSL")))
+    check("ліцензії сторонніх компонентів", all(w in notices for w in ("ffmpeg.org/releases", "PyCASC", "pywebview", "pyinstaller", "openssl")))
     if WIN:       # так Explorer позначає файли, розпаковані з завантаженого zip
         for p in product.rglob("*"):
             if p.is_file():
@@ -152,13 +153,16 @@ def run_checks(archive: Path, tmp: Path) -> int:
     r = run("--self-check")
     check("усі модулі збірки імпортуються, сертифікати є (PyCASC, вікно)", r.returncode == 0 and '"ok": true' in r.stdout, tail(r))
 
+    started = time.monotonic()
     r = run("--smoke")
+    took = time.monotonic() - started
     lines = r.stdout.strip().splitlines()
     try:
         state = json.loads(lines[0]) if len(lines) == 1 else None
     except ValueError:
         state = None
     check("--smoke: сервер відповідає, один рядок JSON", r.returncode == 0 and isinstance(state, dict), tail(r))
+    check("старт сервера не зависає (до 20 с)", took < 20, f"{took:.0f} с")
     seeded = [f for f in ("data/inventory-units.csv", "docs/voice-bible/orc.md", "voices/LICENSE.md") if not (home / f).is_file()]
     flacs = sorted((bundle / "app/voices").rglob("*.flac"))
     here = list((home / "voices").rglob("*.flac"))

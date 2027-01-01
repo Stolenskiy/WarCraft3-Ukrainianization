@@ -224,6 +224,16 @@ def test_log_replaces_missing_streams_and_falls_back(tmp_path, monkeypatch):
     assert sys.stdout is sys.stderr and other.is_file() and tmp_path not in other.parents
 
 
+def test_server_bind_does_not_resolve_names(monkeypatch):
+    import http.server
+    import socket
+    monkeypatch.setattr(http.server.HTTPServer, "server_bind", http.server.HTTPServer.server_bind)
+    monkeypatch.setattr(socket, "getfqdn", lambda *a: pytest.fail("зворотний DNS-запит"))
+    entry.skip_reverse_dns()
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler) as srv:
+        assert srv.server_name == "127.0.0.1" and srv.server_port == srv.server_address[1] > 0
+
+
 def test_startup_failure_is_logged_and_shown(tmp_path, monkeypatch):
     shown = []
     monkeypatch.setenv("WC3UA_HOME", str(tmp_path / "h"))
@@ -231,6 +241,7 @@ def test_startup_failure_is_logged_and_shown(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "stdout", sys.stdout)
     monkeypatch.setattr(sys, "stderr", sys.stderr)
     monkeypatch.setattr(sys, "dont_write_bytecode", sys.dont_write_bytecode)
+    monkeypatch.setattr(entry, "skip_reverse_dns", lambda: None)
     monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path / "немає пакета"), raising=False)
     assert entry.main([]) == 1
     log = tmp_path / "h/logs/launcher.log"
