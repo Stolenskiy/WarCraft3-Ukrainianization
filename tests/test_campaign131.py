@@ -392,7 +392,7 @@ def test_en_container_prefers_the_repack_map_and_survives_our_install(tmp_path, 
     assert tp.en_map_for(rel, casc).read_bytes() == b"CASC"
     assert tp.en_map_for(rel, casc, game).read_bytes() == b"REPACK"
     ip.apply_text(game, {"Campaign/alpha01.w3m": new, "Campaign/beta.w3m": new}, {"commit": "x"})
-    assert (game / "Campaign/alpha01.w3m").read_bytes() == b"OURS"
+    assert (game / f"Campaign/{name}").read_bytes() == b"OURS"
     assert tp.en_map_for(rel, casc, game).read_bytes() == b"REPACK"
     assert tp.en_map_for("classic/roc/beta.w3m", casc, game) is None      # наша карта ніколи не стає контейнером
     (game / f"Campaign/{name}").write_bytes(b"BROKEN")                     # нечитна карта → наступне джерело

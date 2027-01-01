@@ -259,7 +259,7 @@ def test_player_changed_file_is_kept(world):
     a, b = add(world, "a", {FOOT: b"A", PEON: b"A"}), add(world, "b", {FOOT: b"B"})
     skins.apply(root, game, [a])
     (game / FOOT).write_bytes(b"MINE")
-    (game / PEON).unlink()
+    next(game.rglob("peon.mdx")).unlink()                 # тека гри — «orc», а не «Orc»: на Linux це інший шлях
     r = skins.apply(root, game, [a, b])
     assert r["skipped"] == [{"rel": FOOT, "pack": b, "reason": skins.CHANGED}] and r["installed"] == 1      # стертий файл повернуто
     r = skins.uninstall(game)
