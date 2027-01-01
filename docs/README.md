@@ -78,6 +78,7 @@ the campaign screen reads `UI/campaignstrings.txt` from CASC (English), loose `c
 | Doc | Status | What it is |
 |---|---|---|
 | [CONTRIBUTING.md](CONTRIBUTING.md) | player-facing (uk) | How to contribute, voice packs, «Для AI-агентів» section |
+| [install/launcher.md](install/launcher.md) | player-facing (uk) | Launcher app for players: download, first start past Gatekeeper/SmartScreen, data folders, undo and removal |
 | [install/classic-1.31.md](install/classic-1.31.md) | player-facing (uk) | Install on Classic 1.31 — supported, tested on the macOS repack |
 | [install/reforged.md](install/reforged.md) | player-facing (uk) | Install on Reforged 1.32+ — experimental, untested on a real client |
 | [install/legacy.md](install/legacy.md) | player-facing (uk) | Install on classic MPQ clients 1.26–1.29 — experimental, untested |

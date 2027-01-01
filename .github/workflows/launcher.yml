@@ -1,0 +1,85 @@
+# Лаунчер для гравців: збірка на справжніх Windows і macOS, перевірка готового zip (smoke.py), артефакт для завантаження.
+# Тег launcher-v* додатково створює ЧЕРНЕТКУ релізу (zip-и, SHA256SUMS, сирці ffmpeg за LGPL); публікує її власник вручну.
+name: Launcher
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["launcher-v*"]
+  pull_request:
+    paths: ["packaging/**", "tools/launcher/**", "tools/skins.py", ".github/workflows/launcher.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launcher-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHON: "3.11.18"                        # той самий інтерпретатор (python-build-standalone) на всіх ОС
+  UV_PYTHON_PREFERENCE: only-managed
+
+jobs:
+  ffmpeg-windows:
+    # ffmpeg.exe збирається на Linux закріпленим llvm-mingw: на Windows для configure потрібен був би MSYS2
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: python3 -I packaging/launcher/ffmpeg.py --target windows-x64 --out ffmpeg-windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: ffmpeg-windows, path: ffmpeg-windows, if-no-files-found: error }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: ffmpeg-source, path: build-launcher/cache/ffmpeg-*.tar.xz, if-no-files-found: error }
+
+  build:
+    needs: ffmpeg-windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: windows-x64, os: windows-2025, args: --ffmpeg ffmpeg-windows }
+          - { target: macos-arm64, os: macos-15, args: "" }
+          - { target: macos-x86_64, os: macos-15-intel, args: "" }
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }      # версія — з тегів
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: "0.13.9", enable-cache: false }
+      - if: matrix.target == 'windows-x64'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: ffmpeg-windows, path: ffmpeg-windows }
+      - name: Збірка
+        run: uv run --no-project --python ${{ env.PYTHON }} python -I -X utf8 packaging/launcher/build.py --python ${{ env.PYTHON }} ${{ matrix.args }}
+      - name: Перевірка готового артефакту
+        run: uv run --no-project --python ${{ env.PYTHON }} python -I -X utf8 packaging/launcher/smoke.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "launcher-${{ matrix.target }}", path: dist-launcher/*.zip, if-no-files-found: error }
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/launcher-v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: files, pattern: "launcher-*", merge-multiple: true }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: ffmpeg-source, path: files }
+      - name: Чернетка релізу
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd files
+          test "$(ls WC3UA-*.zip | wc -l)" -eq 3
+          sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "WC3UA ${GITHUB_REF_NAME#launcher-v}" \
+            --notes "Як завантажити й запустити: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/install/launcher.md" -- *
