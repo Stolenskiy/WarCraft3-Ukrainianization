@@ -10,7 +10,7 @@ Evidence: research reports in gitignored `data/local/translation-research/{ui-te
   counts `UI/*.txt`, campaign screen, credits maps or `_balance/` layers.
 - Installed `classic/` maps are raw upstream: our `campaign_translations` fixes are built but not installed.
 - PROVEN in game 2026-12-31 (owner): a loose campaign map rebuilt by `tools/campaign131.py` loads in 1.31.1 with Ukrainian text and
-  subtitles (tested from `classic/roc/`). Map scripts chain missions by `Campaign\…`, so rebuilt maps go to `Campaign/` (ADR 0008).
+  subtitles (tested from `classic/roc/`). The same map in `Campaign/` opened in English (owner, 2027-01-01).
 
 ## Work units (one owner each)
 | # | Unit | RoC / TFT | Size | Depends on |
@@ -19,8 +19,8 @@ Evidence: research reports in gitignored `data/local/translation-research/{ui-te
 | U1 | DONE 2026-12-31: Fix coverage measurement for maps (parse comments, pair by EN fingerprint) | both | S | — |
 | U2 | DONE 2026-12-31 (34 strings; 19 Latin remnants kept on purpose, see `docs/contracts.md`): Campaign map strings: 34 missing (3 / 31) incl. fully English `nightelfx04interlude`, `nightelfx06interlude`; typo «своэму», `|r|r`; English remnants review | 5 / 76 | M | U1 |
 | U3 | DONE 2026-12-31 (`tools/ui_strings.py`, `data/ui-translations/ui131.json`): Campaign screen `UI/campaignstrings.txt` + `campaignstrings_exp.txt` (our own translations table, built into the pack) | 108 / 88 | M | — |
-| U3b | DROPPED 2026-12-31: redirecting `MissionN` paths to `classic\…` is not needed — rebuilt maps lie at the game's own `Campaign\…` paths (U3c), mission paths stay as in the EN template | both | — | — |
-| U3c | DONE 2026-12-31, installed; ❓ owner checks mission-to-mission transition: all 93 campaign maps (missions, interludes, Rexxar zones; credits stay original) = the game's EN 1.31 container (repack's own map where it ships one) + Ukrainian `war3map.wts` (`tools/campaign131.py`, target key `campaign_map_rebuild`); 12166 visible strings, 0 English left | both | L | U3 |
+| U3b | DONE 2027-01-01: menu paths (`MissionN`) and next-mission paths in `war3map.j` → `classic\…` for all 93 rebuilt maps (2026-12-31 attempt with maps in `Campaign/` failed the owner's test: English mission) | both | — | — |
+| U3c | DONE, installed 2027-01-01 into `classic/{roc,tft}`; ❓ owner checks mission-to-mission transition: all 93 campaign maps (missions, interludes, Rexxar zones; credits stay original) = the game's EN 1.31 container (repack's own map where it ships one) + Ukrainian `war3map.wts` (`tools/campaign131.py`, target key `campaign_map_rebuild`); 12166 visible strings, 0 English left | both | L | U3 |
 | U4 | DONE 2026-12-31: macOS help: ship `UI/MacHelpStrings.txt` | both | S | — |
 | U5 | DONE 2026-12-31 (hotkeys 0, quality only kept Latin remnants): Units/FDF quality — `make contracts` lists them (baseline IDs must disappear): «Gather (G)», «здоровёя», stray `|r`, `ANbf` %d; FDF `UNRANKED` colour code, `ERROR_ID_CDKEY_LANGUAGE` lost `%d`; 9 changed Hotkey values (Ainf, tbar, ANfb, Ambb, ACfb, extra nw2w) restored to EN; broken `[Rhfs]` `Hotkey=SUbertip…` line | both | S | — |
 | U6 | `_balance/*.w3mod` string layers (~262 keys) — override path ❓, verify in game first | 250 / 75 | M | owner test |

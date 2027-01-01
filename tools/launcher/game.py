@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 INNER = {"x86_64", "x86", "data", "_retail_"}         # гравець часто вибирає теку всередині гри
-WRITE_DIRS = ("", "Units", "UI", "fonts", "Campaign", "Backups")
+WRITE_DIRS = ("", "Units", "UI", "fonts", "Campaign", "classic", "Backups")
 APPS = ("x86_64/Warcraft III.app", "Warcraft III.app")
 EXES = ("x86_64/Warcraft III.exe", "Warcraft III.exe")
 

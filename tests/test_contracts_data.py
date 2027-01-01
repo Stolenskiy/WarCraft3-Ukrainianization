@@ -65,6 +65,32 @@ def test_lan_install_is_client_side_only():
     _require_data()
     paths = c.installed_paths()
     assert len(paths) > 100, f"enumeration looks incomplete: {len(paths)} paths"
-    assert "Campaign/orc05.w3m" in paths and "Campaign/FrozenThrone/orcx01.w3x" in paths and not any(p.startswith("classic/") for p in paths)
+    assert "classic/roc/orc05.w3m" in paths and "classic/tft/orcx01.w3x" in paths and not any(p.startswith("Campaign/") for p in paths)
     bad = c.lan_findings(paths)
     assert not bad, f"paths forbidden by ADR 0008 in the classic-1.31 install: {[f.key for f in bad[:20]]}"
+
+
+def test_missions_are_linked_to_our_maps():
+    """Campaign\\… opens the game's own EN map: the menu and every map script must lead to the built classic/ maps."""
+    _require_data()
+    import re
+
+    import wc3map
+    b = c.build_dir()
+    for sub, menu in (("roc", "campaignstrings.txt"), ("tft", "campaignstrings_exp.txt")):
+        built = {p.name for p in (b / "classic" / sub).iterdir()}
+        text = (b / "UI" / menu).read_text(encoding="utf-8-sig")
+        reached = {x.lower() for x in re.findall(r'"classic\\(?:roc|tft)\\([^"]+)"', text)}
+        assert not re.findall(r'^Mission\d+=.*"Campaign\\', text, re.M), f"{menu}: a mission still opens the EN map"
+        left = []
+        for name in sorted(built):
+            j = wc3map.MapArchive(str(b / "classic" / sub / name)).read_file("war3map.j").decode("latin-1")
+            reached |= {x.lower() for x in re.findall(r'"classic\\\\(?:roc|tft)\\\\([^"]+)"', j)}
+            if f'"classic\\\\{sub}\\\\"' in j:                                 # Rexxar zones: folder + name + extension
+                reached |= {f"{x.lower()}.w3x" for x in re.findall(r'"([A-Za-z0-9_]+)"', j)} & built
+            left += [(name, x) for x in re.findall(r'"Campaign\\\\([^"]*)"', j, re.I)
+                     if x.split("\\")[-1].lower() not in c.ct.CREDITS_MAPS]
+        assert len(built) == {"roc": 42, "tft": 51}[sub]
+        assert not left, f"scripts still lead to EN maps: {left[:5]}"
+        assert reached >= built, f"unreachable: {sorted(built - reached)[:5]}"
+        assert not {x for x in reached if x.endswith((".w3m", ".w3x"))} - built, "a path leads to a map that was not built"

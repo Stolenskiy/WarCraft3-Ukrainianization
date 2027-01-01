@@ -36,7 +36,7 @@ def installed(game: Path | None) -> dict:
     """State.parts без скінів: що вже встановлено нами (за маніфестами в грі)."""
     t, v = _quiet(install_pack._load, game), _quiet(iv._load, game)
     return {"text": {"installed": bool(t["files"]), "files": len(t["files"]), "commit": (t.get("source") or {}).get("commit"),
-                     "campaigns": any(r.lower().startswith("campaign/") for r in t["files"])},
+                     "campaigns": any(r.lower().startswith("classic/") for r in t["files"])},
             "voice": {"installed": bool(v["files"]), "files": len(v["files"])}}
 
 

@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -33,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python -I` не д
 import campaign_translations  # noqa: E402
 import fdf_strings  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(os.environ.get("WC3UA_CONTRACTS_ROOT") or Path(__file__).resolve().parent.parent)   # корінь із data/local
 BUILD_RE = re.compile(r"^\[([^\]]+)\]")
 KEY_RE = re.compile(r"^([A-Za-z0-9_]+)(?::[^=]*)?=(.*)$", re.S)
 # Ідентифікатори рушія та клавіші: значення — коди замовлень/залежностей, переклад зламав би гру.

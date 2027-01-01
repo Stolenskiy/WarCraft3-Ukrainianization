@@ -1,6 +1,6 @@
 # 0008. Client-side-only localization: LAN play never breaks
 
-Status: accepted (2026-12-30, owner's requirement); amended 2026-12-31: campaign maps in `Campaign/` allowed; 2027-01-01: one cosmetic cliff table for skins allowed (owner's decisions)
+Status: accepted (2026-12-30, owner's requirement); amended 2027-01-01: next-mission path in campaign map scripts; one cosmetic cliff table for skins (owner's decisions)
 
 ## Context
 - 203 melee maps with Ukrainian names (`tools/build_uk_maps.py`) used to go into the game's `Maps/`: patched on one PC,
@@ -14,10 +14,10 @@ Change only what the player sees and hears locally, never anything synchronized 
 |---|---|
 | strings: `Units/*strings.txt`, `UI/*strings.txt`, `doodads/*strings.txt`, `UI/campaigninfo*.txt` | anything in `Maps/`; any map outside the single-player campaign folders below |
 | FDF menu strings, fonts, captions `movies/captions/*.srt`, voice lines | `*.slk`, `*func.txt`, `UI/MiscData.txt`, `UI/MiscGame.txt` |
-| single-player campaign maps `Campaign/[FrozenThrone/]` (1.31) and `classic/{roc,tft}` (Reforged layout) — text fields only | scripts `*.j`, `*.ai`, `Scripts/`; engine keys (`Requires`, `Order*`, `Hotkey` codes); balance numbers |
+| single-player campaign maps `classic/{roc,tft}` — text fields and the path of the next mission only | scripts `*.j`, `*.ai`, `Scripts/`; engine keys (`Requires`, `Order*`, `Hotkey` codes); balance numbers |
 
 - Melee map names and descriptions stay original; `build_uk_maps.py`/`map_translations.py` are an archive; bringing them back needs an owner decision and a method that keeps the map file.
-- Why `Campaign/`: map scripts open the next mission by the hard-coded path `Campaign\…`; maps elsewhere turn English after a victory.
+- Why the path: scripts open the next mission as `Campaign\…`, where 1.31.1 shows its own EN map; campaigns are never played over LAN.
 - Exception: `TerrainArt/CliffTypes.slk` of the Reforged model set, pinned by sha256 (`CLIFFS` in `tools/skinpack.py`): only `texFile` differs from 1.31.1; ❓ LAN.
 - New folder or file type → check this table; doubt = forbidden until tested in a LAN game of two clients (UA + non-UA).
 
