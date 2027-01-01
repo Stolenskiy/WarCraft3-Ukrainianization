@@ -17,7 +17,7 @@ import textpack
 import voices
 
 from . import game as gm
-from . import install, studio_ctl, system
+from . import install, studio_ctl, system, unfinished
 from .dialogs import SystemDialogs
 from .errors import LauncherError
 from .jobs import Job, Jobs
@@ -85,6 +85,7 @@ class Service(SkinsMixin):
                      "candidates": gameconf.detect(), "env_overrides": d["env_overrides"]},
             "local_files": memo.get(("local_files",), 10, system.local_files),
             "parts": {**parts, "skins": self._installed_skins(game)},
+            "unfinished": [] if job and job.state == "running" else unfinished.get(self.root, game),
             "studio": {"running": self.studio.url is not None, "url": self.studio.url,
                        "originals": memo.get(("originals",), 15, lambda: studio_ctl.originals_count(self.root))},
             "cache_mb": memo.get(("cache",), 30, lambda: _mb(textpack.cache_root())),
@@ -180,8 +181,12 @@ class Service(SkinsMixin):
         if game != payload["game"]:
             raise LauncherError("Теку гри змінено після підготовки. Підготуйте встановлення ще раз.")
 
+        parts = [p for p in install.PARTS if payload[p]] + (["campaigns"] if payload["campaigns"] else [])
+
         def work(job: Job) -> dict:
+            unfinished.begin(self.root, game, parts)
             out = install.apply(job, self.root, payload)
+            unfinished.end(self.root, game, [*parts, "campaigns"] if payload["text"] else parts)
             ready.state, ready.payload = "done", None      # після збою той самий план можна застосувати ще раз
             return out
         return self.jobs.start("apply", work, writes=True).public()
@@ -191,7 +196,9 @@ class Service(SkinsMixin):
         game = self._idle_game()
 
         def work(job: Job) -> dict:
+            unfinished.begin(self.root, game, parts)
             out = install.uninstall(job, game, parts, self._skins())
+            unfinished.end(self.root, game, [*parts, "campaigns"] if "text" in parts else parts)
             if "skins" in parts:
                 self._save_enabled([])
             return out

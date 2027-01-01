@@ -9,6 +9,7 @@ from typing import Any
 
 import gameconf
 
+from . import unfinished
 from .errors import LauncherError, explain
 from .jobs import Job
 
@@ -125,7 +126,14 @@ class SkinsMixin:
 
             def progress(done: int, total: int | None = None, *_) -> None:
                 job.done, job.total = done, total
-            out = mod.apply(self.root, game, ids, on_progress=progress)
+            unfinished.begin(self.root, game, ["skins"])
+            try:
+                out = mod.apply(self.root, game, ids, on_progress=progress)
+            except Exception:
+                if not mod.interrupted(game):               # збій відкочено повністю: гра така, як до запуску
+                    unfinished.end(self.root, game, ["skins"])
+                raise
+            unfinished.end(self.root, game, ["skins"])
             self._save_enabled(ids)
             for s in out["skipped"]:
                 job.log(f"{s['rel']}: {s['reason']}")

@@ -54,7 +54,7 @@ function renderCardHtml(newFile) {
       <h1 class="ru-text${p.ru.startsWith("(") ? " muted" : ""}">${p.ru.startsWith("(") ? esc(p.ru) : `«${esc(p.ru)}»`}</h1>
       ${S.lang === "en" && p.has_en ? `<div class="ua-meta">звук — англійський оригінал; текст — з російського транскрипту</div>`
         : S.lang === "en" ? `<div class="ua-meta">англійського оригіналу для цієї репліки немає — звучить російський</div>` : ""}
-      ${S.lang === "ru" && !p.has_ru ? `<div class="ua-meta">російського оригіналу немає (потрібен мовний пакет — README) — звучить англійський</div>` : ""}
+      ${S.lang === "ru" && !p.has_ru ? `<div class="ua-meta">російського оригіналу немає — звучить англійський</div>` : ""}
       <div class="wave-row"><button class="play big" data-play="ref" title="Оригінал (R)">▶</button>
         <canvas class="wave" data-wave="ref"></canvas><span class="dur" id="refDur">${fmt(p.ru_dur)}</span></div>
       <div class="orig-row"><button class="btn quiet" id="keepOrig" ${p.original && p.original.lang === refLang(p) ? "disabled" : ""} title="Для звуків без слів (Угу, сміх, крики): у гру піде оригінал без переозвучення (O)">Залишити оригінал (${refLang(p).toUpperCase()})</button>

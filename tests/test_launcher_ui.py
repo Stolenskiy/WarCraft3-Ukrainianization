@@ -158,6 +158,7 @@ def test_error_shows_next_step_and_log(launcher):
     ("error", "Не вдалося підготувати файли", "job-retry"),
     ("apply-error", "Не вдалося встановити", "job-retry"),
     ("cancelled", "Скасовано", "job-retry"),
+    ("unfinished", "Минулого разу не завершили", "finish"),
     ("partial", "Можна грати українською", "play"),
     ("full", "Усе готово до бою", "play"),
 ])
@@ -173,6 +174,18 @@ def test_every_state_has_a_next_step(launcher, scenario, heading, action):
         assert key(pg, "plan").is_disabled()
     face = pg.inner_text("body").lower()
     assert not re.search(r"маніфест|коміт|undefined|null|nan|\[object", face)
+
+
+def test_interrupted_install_is_finished_or_undone(launcher):
+    pg = launcher("unfinished")
+    assert "не завершено" in pg.inner_text(".banner") and key(pg, "play").count() == 0
+    key(pg, "finish").click()
+    title(pg, "Ось що зміниться у грі")
+    assert sent(pg, "/api/plan") == [{"parts": ["text", "voice"], "campaigns": True}]
+    pg = launcher("unfinished")
+    key(pg, "undo-unfinished").click()
+    title(pg, "Оригінал повернуто")
+    assert sent(pg, "/api/uninstall") == [{"parts": ["text", "voice"]}]
 
 
 def test_blocking_states_are_resolved(launcher):

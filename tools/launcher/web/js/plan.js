@@ -25,8 +25,8 @@ export function planSheet(j) {
   const stop = g.running ? "Спершу вийдіть із гри: поки вона відкрита, файли змінювати не можна."
     : !g.writable ? "Немає дозволу змінювати файли гри." : null;
   const facts = h("ul", { class: "facts" },
-    t && fact("Тексти й меню", textFact(t)),
-    t && (t.campaigns ? fact("Кампанії", `${missions(t.campaigns)} з українськими текстами`) : fact("Кампанії", "не обрано, місії лишаться як є")),
+    t && fact(t.campaigns ? "Тексти, меню й кампанії" : "Тексти й меню", textFact(t)),
+    t && (t.campaigns ? fact("З них кампанії", `${missions(t.campaigns)} з українськими текстами`) : fact("Кампанії", "не обрано, місії лишаться як є")),
     v && fact("Озвучка", voiceWrites(v) ? `запишемо ${lines(voiceWrites(v))}${v.same ? `, ще ${lines(v.same)} вже на місці` : ""}` : "уже найновіша, змін немає"),
     r.local_files === false && fact("Налаштування", "дозволимо грі українські файли"));
   if (!write && r.local_files !== false) return [

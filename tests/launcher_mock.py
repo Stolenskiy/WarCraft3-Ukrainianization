@@ -45,7 +45,7 @@ def base_state() -> dict:
             "local_files": False,
             "parts": {"text": {"installed": False, "files": 0, "commit": None, "campaigns": False}, "voice": {"installed": False, "files": 0},
                       "skins": {"installed": [], "files": 0}},
-            "studio": {"running": False, "url": None, "originals": 0}, "cache_mb": 0, "job": None}
+            "studio": {"running": False, "url": None, "originals": 0}, "cache_mb": 0, "job": None, "unfinished": []}
 
 
 def _pack(pid: str, title: str, **kw) -> dict:
@@ -106,6 +106,7 @@ def _scenarios() -> dict:
         "ready": lambda s: _job(s, "plan", "ready", result=copy.deepcopy(PLAN)),
         "error": lambda s: _job(s, "plan", "error", error="Не вдалося завантажити переклад: сервер не відповідає."),
         "apply-error": lambda s: _job(s, "apply", "error", error="Бракує місця на диску. Усе, що встигли записати, повернено назад."),
+        "unfinished": lambda s: (_installed(s, voice=False), s.update(unfinished=["text", "campaigns", "voice"])),
         "cancelled": lambda s: _job(s, "plan", "cancelled"),
     }
 

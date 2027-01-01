@@ -80,11 +80,11 @@ function failed(j) {
   return [
     h("h1", { tabindex: "-1" }, FAILED[j.kind] || "Не вдалося"),
     h("p", { class: "lead", role: "alert" }, j.error || "Сталася невідома помилка."),
-    h("p", {}, j.kind === "plan" ? "У грі нічого не змінилося. Перевірте інтернет і спробуйте ще раз."
+    h("p", {}, j.kind === "plan" ? "У грі нічого не змінилося."
       : "Якщо помилка повторюється, розгорніть «Докладніше», скопіюйте журнал і надішліть тому, хто дав вам лаунчер."),
     h("div", { class: "row" }, btn("job-retry", retry[0], retry[1], { kind: "main", disabled: !!S.busy }),
       retry[1] !== closeJob && btn("job-close", "Закрити", closeJob)),
-    logBlock(j),
+    (j.log || []).length ? logBlock(j) : null,
   ];
 }
 

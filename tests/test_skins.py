@@ -202,14 +202,14 @@ def test_folder_symlinks_are_not_followed(world):
     assert p["files"] == 1 and {s["rel"] for s in p["skipped"]} == {"Units/b.blp", "Textures"}
 
 
-def test_remove_pack_to_trash_conflicts_and_bad_ids(world):
+def test_remove_pack_frees_disk_conflicts_and_bad_ids(world):
     root = world[0]
     a, b, c = add(world, "a", {FOOT: b"A", PEON: b"A"}), add(world, "b", {FOOT.lower(): b"B"}), add(world, "c", {"UI/c.tga": b"C"})
     assert skins.conflicts(root, [a, b, c]) == {a: [{"with": b, "files": 1}], b: [{"with": a, "files": 1}], c: []}
     skins.remove_pack(root, a)
     assert [p["id"] for p in skins.packs(root)] == [b, c]
-    assert [x.name.startswith("a-") for x in (root / "skins/.trash").iterdir()] == [True]
-    for bad in ("../src", ".trash", "", a):
+    assert sorted(x.name for x in (root / "skins").iterdir()) == [b, c]
+    for bad in ("../src", ".tmp-1", "", a):
         with pytest.raises(skins.SkinError, match="немає такого"):
             skins.remove_pack(root, bad)
     assert skins.packs(world[2] / "empty") == []

@@ -27,7 +27,7 @@ function localFiles() {
 
 const folders = () => h("section", {}, h("h2", {}, "Теки"),
   h("p", {}, S.st.cache_mb ? `Завантажене займає ${size(S.st.cache_mb)}. Не видаляйте: з ним оновлення швидші.` : "Ще нічого не завантажено."),
-  h("div", { class: "row" }, S.st.game.valid ? [openFolder("game", "Гра"), openFolder("backups", "Оригінали")] : null, openFolder("skins", "Скіни"), openFolder("data", "Дані")));
+  h("div", { class: "row" }, S.st.game.valid ? [openFolder("game", "Тека гри"), openFolder("backups", "Копії оригіналів")] : null, openFolder("skins", "Мої скіни"), openFolder("data", "Дані лаунчера")));
 
 const credits = () => h("section", { class: "linen sheet" }, h("h2", {}, "Хто це зробив"),
   h("p", {}, "Переклад текстів: спільнота ", link("https://github.com/warcraft-in-ua/WarCraft3-Reforged-Ukrainian", "warcraft-in-ua"), "."),

@@ -8,7 +8,7 @@ import install_voices
 import launcher_fakes as lf
 import pytest
 import textpack
-from launcher import downloads, jobs, system
+from launcher import downloads, jobs, system, unfinished
 
 ALL = {"parts": ["text", "voice"], "campaigns": False}
 
@@ -51,6 +51,23 @@ def test_plan_apply_uninstall_leaves_game_identical(c, w):
     assert gone["state"] == "done" and gone["result"]["voice"] == {"removed": 1, "kept": 0} and gone["result"]["text"]["kept"] == 0
     assert lf.tree(w.game) == {k: v for k, v in before.items() if not k.startswith("Backups")}
     assert not any(p["installed"] for p in c("/api/state")[1]["parts"].values())
+
+
+def test_interrupted_write_is_remembered_until_finished_or_undone(c, w, monkeypatch):
+    def cut(*a, **k):
+        raise OSError(errno.EIO, "обірвалося")
+    def left():
+        return c("/api/state")[1]["unfinished"]
+    plan = c.run("/api/plan", ALL)
+    with monkeypatch.context() as m:
+        m.setattr(install_voices, "apply", cut)
+        assert c.run("/api/apply", {"id": plan["id"]})["state"] == "error"
+    assert left() == ["text", "voice"]                                       # позначка на диску, тож переживе й перезапуск
+    assert unfinished.get(w.svc.root, w.game) == ["text", "voice"] and unfinished.get(w.svc.root, w.game / "інша") == []
+    assert c.run("/api/apply", {"id": plan["id"]})["state"] == "done" and left() == []
+    unfinished.begin(w.svc.root, w.game, ["text", "campaigns", "voice"])
+    c.run("/api/uninstall", {"parts": ["text", "voice"]})
+    assert left() == []
 
 
 def test_uninstall_when_nothing_installed_creates_nothing(c, w):

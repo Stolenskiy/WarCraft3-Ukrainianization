@@ -107,7 +107,7 @@ def _plan_voice(job: Job, root: Path, game: Path) -> tuple[dict, dict]:
 
 def plan(job: Job, root: Path, game: Path, parts: list[str], campaigns: bool) -> dict:
     out: dict = {"text": None, "voice": None, "warnings": [], "local_files": system.local_files()}
-    payload: dict = {"game": game, "text": None, "voice": None}
+    payload: dict = {"game": game, "text": None, "voice": None, "campaigns": campaigns and "text" in parts}
     if "voice" in parts:                     # швидше за текст: про проблему гравець дізнається до завантаження
         try:
             out["voice"], payload["voice"] = _plan_voice(job, root, game)

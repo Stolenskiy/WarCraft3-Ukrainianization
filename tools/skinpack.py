@@ -6,7 +6,6 @@
 """
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import json
 import os
@@ -372,14 +371,15 @@ def pack_files(root: Path, id: str) -> dict[str, Path]:
 
 
 def remove_pack(root: Path, id: str) -> None:
-    """Наша копія → skins/.trash/ (чи не встановлений пакет у грі, перевіряє той, хто викликає)."""
+    """Видаляє нашу копію пакета (чи не встановлений він у грі, перевіряє той, хто викликає). Спершу перейменування: пакет зникає
+    з переліку одразу й цілком; якщо файл тримає інша програма, решту прибере наступний імпорт."""
     with LOCK:
-        d, trash = _dir(root, id), skins_dir(root) / ".trash"
+        d, tmp = _dir(root, id), skins_dir(root) / f".tmp-{secrets.token_hex(4)}"
         try:
-            trash.mkdir(exist_ok=True)
-            _move_dir(d, trash / f"{id}-{dt.datetime.now():%Y%m%d-%H%M%S-%f}")
+            _move_dir(d, tmp)
         except OSError as ex:
             raise SkinError(f"не вдалося прибрати пакет {id} ({ex}) — закрийте програми, що його відкрили, і спробуйте ще раз") from ex
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def conflicts(root: Path, ids: list[str]) -> dict[str, list[dict]]:

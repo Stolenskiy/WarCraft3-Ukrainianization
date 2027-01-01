@@ -13,6 +13,7 @@ Try it safely: `WC3UA_ROOT=<temp dir> WC3_GAME_ROOT=<fake game> .venv/bin/python
 | `server.py` | HTTP on 127.0.0.1, protection, static files, skin previews, `/api/alive` (open-page counter in browser mode) |
 | `api.py` | `@route` table: path → `Service` method |
 | `service.py`, `skins_svc.py` | state, checks with a message for the player, actions |
+| `unfinished.py` | `data/local/launcher-unfinished.json`: game writes that started and did not end |
 | `jobs.py` | one job at a time, progress, cancel; `exclusive()` for short synchronous changes |
 | `install.py` | plan / apply / uninstall on top of `install_pack`, `install_voices`, `skins` |
 | `downloads.py` | MB progress and cancel: replaces three `textpack`/`campaign131` functions for the job thread only |
@@ -39,4 +40,4 @@ Try it safely: `WC3UA_ROOT=<temp dir> WC3_GAME_ROOT=<fake game> .venv/bin/python
 - A plan is built into `build/launcher`; a newer plan makes the older one unusable, `Jobs.start` cancels it.
 - The page's CSP forbids `eval`. pywebview's `evaluate_js` and `js_api` need it: use the HTTP API, or `run_js` if there is no other way.
 - Links open in the system browser only through `target="_blank"`, http/https only (`window.py`).
-- Logs: `data/local/launcher.log` in the data home.
+- Logs: `logs/launcher.log` in the data home.

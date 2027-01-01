@@ -30,7 +30,7 @@ import install_pack as ip  # noqa: E402
 import install_voices as iv  # noqa: E402
 from skinpack import SkinError, conflicts, cosmetic, import_pack, key, pack_files, packs, remove_pack, skins_dir  # noqa: E402
 
-__all__ = ["SkinError", "apply", "conflicts", "import_pack", "installed", "packs", "plan", "remove_pack", "skins_dir", "uninstall"]
+__all__ = ["SkinError", "apply", "conflicts", "import_pack", "installed", "interrupted", "packs", "plan", "remove_pack", "skins_dir", "uninstall"]
 NS = "Backups/ua-skins"
 EMPTY = {"packs": [], "files": {}, "materialized": {}, "dirs": []}
 CHANGED = "файл змінено після встановлення — лишаємо вашу версію"
@@ -421,6 +421,11 @@ def installed(game: Path) -> dict:
     with _errors():
         man = _load(Path(game))
     return {"packs": man["packs"], "files": len(man["files"])}
+
+
+def interrupted(game: Path) -> bool:
+    """Чи лишився в маніфесті намір незавершеного запуску."""
+    return bool(_load(Path(game)).get("pending"))
 
 
 def uninstall(game: Path) -> dict:

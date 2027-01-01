@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
 import sys
@@ -38,11 +39,12 @@ GRACE, FIRST_PAGE, STUDIO_IDLE = 60, 600, 3600      # секунди; див. «
 
 
 def _log_to_file(root: Path) -> None:
-    d = root / "data/local"
+    d = root / "logs"                                   # той самий файл, що й у packaging/launcher/entry.py: гравець надсилає один журнал
     d.mkdir(parents=True, exist_ok=True)
     f = d / "launcher.log"
     if f.is_file() and f.stat().st_size > 1_000_000:
-        f.unlink()
+        with contextlib.suppress(OSError):              # Windows: файл уже відкрив entry.py
+            f.unlink()
     h = logging.FileHandler(f, encoding="utf-8")
     h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     log.addHandler(h)

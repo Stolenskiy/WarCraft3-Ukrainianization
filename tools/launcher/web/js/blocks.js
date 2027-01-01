@@ -16,10 +16,10 @@ export const openFolder = (what, label) =>
   btn(`open-${what}`, label, () => act(`open-${what}`, () => post("/api/open", { what })), off());
 
 /** Ввести шлях руками: потрібно, коли немає рідного вікна вибору (лаунчер у браузері). */
-export function typedPath(k, label, draftKey, submit, hint) {
+export function typedPath(k, label, draftKey, submit, hint, label2 = "Застосувати") {
   const input = h("input", { type: "text", id: k, "data-k": k, value: S.draft[draftKey], spellcheck: "false", autocomplete: "off", oninput: (e) => { S.draft[draftKey] = e.target.value; } });
   return h("form", { class: "path", onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) submit(input.value.trim()); else input.focus(); } },
-    h("label", { for: k }, label), h("div", { class: "row" }, input, h("button", { type: "submit", class: "btn", "data-k": `${k}-go`, disabled: !!S.busy }, "Застосувати")),
+    h("label", { for: k }, label), h("div", { class: "row" }, input, h("button", { type: "submit", class: "btn", "data-k": `${k}-go`, disabled: !!S.busy }, label2)),
     hint && h("p", { class: "hint" }, hint));
 }
 

@@ -65,7 +65,7 @@ function instRender(pl) {
       Inst.mode === "install" ? authSelect("data-vr", r.id, (Inst.choice.race || {})[r.id] || "", Inst.authors.map((a) => a.id)) : ""}</summary>
     ${r.units.map((u) => instUnit(r, u)).join("")}</details>`).join("");
   $("#installBody").innerHTML = `<p class="inst-game">Тека гри: <code>${esc(pl.game)}</code></p>` +
-    (body || `<p class="inst-note">${un ? "Нічого не встановлено нами." : "Немає обраних дублів у game-files/."}</p>`) +
+    (body || `<p class="inst-note">${un ? "Нічого не встановлено нами." : "Ще немає обраних дублів: оберіть дубль на картці репліки."}</p>`) +
     (pl.skipped && pl.skipped.length ? `<details class="inst-skip"><summary><b>Пропущено</b> <small>${pl.skipped.length}</small></summary><ul class="inst-list skip">${
       pl.skipped.map((s) => `<li><code>${esc(s.rel)}</code><small>${esc(s.reason)}</small></li>`).join("")}</ul></details>` : "") +
     (pl.same && !un ? `<p class="inst-note">Уже в грі й без змін: ${pl.same} (за замовчуванням не обрано)</p>` : "");

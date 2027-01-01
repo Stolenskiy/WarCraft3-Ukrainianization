@@ -1,4 +1,4 @@
-"""Помилки лаунчера словами гравця: що сталося і що зробити. Технічні подробиці йдуть у data/local/launcher.log."""
+"""Помилки лаунчера словами гравця: що сталося і що зробити. Технічні подробиці йдуть у logs/launcher.log."""
 from __future__ import annotations
 
 import errno
@@ -41,7 +41,8 @@ def _network(ex: BaseException) -> str | None:
 def explain(ex: BaseException) -> str:
     """Причина для гравця. Обгортки інсталяторів (`raise … from ex`) розкриваємо: причина корисніша за них."""
     if isinstance(ex, LauncherError) or type(ex).__name__ == "SkinError":      # skins.py уже пише для гравця; може бути відсутній
-        return str(ex)[:1].upper() + str(ex)[1:]
+        s = str(ex)
+        return s if "." in s.split(" ", 1)[0] else s[:1].upper() + s[1:]           # «skin.zip: …» — назва файлу лишається як є
     cause: BaseException | None = ex
     while cause is not None:
         net = _network(cause)
@@ -56,4 +57,4 @@ def explain(ex: BaseException) -> str:
         cause = cause.__cause__
     if isinstance(ex, (install_pack.PackError, install_voices.InstallError, voices.VoiceError, textpack.TextPackError)):
         return f"Не вдалося: {ex}"
-    return f"Несподівана помилка ({type(ex).__name__}: {ex}). Спробуйте ще раз; подробиці — у файлі launcher.log у теці даних."
+    return f"Несподівана помилка ({type(ex).__name__}: {ex}). Спробуйте ще раз; подробиці — у файлі logs/launcher.log у теці даних."

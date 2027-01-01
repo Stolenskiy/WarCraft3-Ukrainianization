@@ -110,6 +110,9 @@ export async function act(key, fn) {
 export const actState = (key, path, body) => act(key, async () => setState(await post(path, body)));
 export const actJob = (key, path, body) => act(key, async () => { setJob(await post(path, body)); });
 
+/** Завершити обірвану роботу: скіни — на їхньому екрані, решту — новим планом. */
+export const unfinished = () => S.st.unfinished || [];
+
 export const playGame = () => act("play", async () => { setState(await post("/api/play")); toast("Запускаємо гру…"); });
 
 /** Зібрати план: що зміниться у грі. Нічого не записує. */

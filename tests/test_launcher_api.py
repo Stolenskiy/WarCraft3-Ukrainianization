@@ -109,7 +109,7 @@ def test_internal_error_is_readable(c, w, monkeypatch):
 # ---------------------------------------------------------------- стан і тека гри
 def test_state_shape(c, w):
     code, s = c("/api/state")
-    assert code == 200 and set(s) == {"version", "platform", "game", "local_files", "parts", "studio", "cache_mb", "job"}
+    assert code == 200 and set(s) == {"version", "platform", "game", "local_files", "parts", "studio", "cache_mb", "job", "unfinished"}
     assert s["game"] == {"path": str(w.game), "source": "settings", "valid": True, "flavor": "classic-1.31", "supported": True,
                          "writable": True, "running": False, "candidates": [str(w.game)], "env_overrides": False}
     assert s["parts"] == {"text": {"installed": False, "files": 0, "commit": None, "campaigns": False},

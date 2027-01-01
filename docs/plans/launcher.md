@@ -51,7 +51,7 @@ POST /api/voices/choice {default:[id…]}                           → same as 
 GET  /api/skins             Skins
 GET  /skins/<id>/preview    preview image of a pack (only the file named in `preview`; 404 otherwise)
 POST /api/skins/import {pick:"zip"|"folder"} | {path}             → Skins   (copies into the data home)
-POST /api/skins/remove {id}                                       → Skins   (our copy → `skins/.trash/`; 400 while the pack is installed)
+POST /api/skins/remove {id}                                       → Skins   (deletes our copy; 400 while the pack is installed)
 POST /api/skins/apply {enabled:[id…], ack_network:true}           → Job     (kind "skins"; list order = priority, last wins; [] = restore originals)
 POST /api/studio/start                                            → State   (starts if needed, opens the browser)
 POST /api/studio/stop                                             → State
@@ -68,6 +68,7 @@ State  {version, platform:"macos"|"windows"|"linux",
         parts:{text:{installed:bool, files:int, commit:str|null, campaigns:bool}, voice:{installed:bool, files:int},
                skins:{installed:[id…], files:int}},
         studio:{running:bool, url:str|null, originals:int},
+        unfinished:["text"|"campaigns"|"voice"|"skins"],   # a write into this game folder was interrupted: finish or undo
         cache_mb:int, job: Job|null}                       # the running job, else the last one
 Job    {id, kind, state:"running"|"ready"|"done"|"error"|"cancelled", phase:str, done:int|null, total:int|null, unit:"MB"|"files"|null,
         log:[str], result:obj|null, error:str|null}        # "ready" only for kind "plan": waiting for apply
@@ -84,7 +85,7 @@ class SkinError(Exception)
 skins_dir(root: Path) -> Path                                   # <root>/skins
 packs(root) -> list[dict]                                       # the packs[] of Skins without enabled/installed/conflicts
 import_pack(root, src: Path) -> dict                            # folder or .zip → skins/<id>/; safe extraction
-remove_pack(root, id) -> None                                   # → skins/.trash/
+remove_pack(root, id) -> None                                   # deletes our copy
 conflicts(root, ids) -> dict[str, list[dict]]
 plan(root, game, ids) -> dict                                   # {files:[{rel,pack,status}], skipped, same, materialize, remove}
 apply(root, game, ids, on_progress=None) -> dict                # reconcile the game to exactly `ids`; {installed, removed, unchanged, skipped}
