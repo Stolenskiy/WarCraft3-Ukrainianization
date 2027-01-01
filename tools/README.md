@@ -5,6 +5,7 @@ it, and which tests cover it. Module docstrings hold the detail; this map only a
 points and pitfalls. Packages have their own maps:
 - `tools/studio/README.md` — recording studio (stdlib server + vanilla JS UI, data on disk, modules, traps).
 - `tools/aistudio/README.md` — AI studio backend (engines, queues, enhancement).
+- `tools/launcher/README.md` — desktop launcher for players (threads, lifetime, how to add an endpoint).
 
 Rules (ADRs, hard boundaries) live in `docs/decisions/` and `docs/contracts.md`; they are linked here, not repeated.
 Current text work: `docs/plans/full-translation.md`.
@@ -13,6 +14,7 @@ Current text work: `docs/plans/full-translation.md`.
 - Text pack pipeline
 - Installers and game path
 - Game originals and transcripts
+- Launcher
 - Repo checks
 - AI CLI and workers
 - Archive, legacy, PoC
@@ -55,6 +57,21 @@ Current text work: `docs/plans/full-translation.md`.
 | `tools/transcribe.py` | Whisper (mlx-whisper) transcription of RU references → `data/local/transcripts-*.json`. | `make transcribe` | no test (needs mlx-whisper) |
 | `tools/split_transcripts.py` | Split originals: texts to gitignored `data/local/`, durations only in tracked `data/transcripts-*.json` (ADR 0005). | `make transcripts-local` | `tests/test_split_transcripts.py` |
 | `tools/check_glyphs.py` | Check that TTF fonts cover every character in `fdf_strings.py` extract JSON (needs fonttools). | `.venv/bin/python -I tools/check_glyphs.py FONT… STRINGS.json…` | no test |
+
+## Launcher
+
+Package `tools/launcher/`; HTTP contract in `docs/plans/launcher.md`. Tests share `tests/launcher_fakes.py` (fake game, upstream, skins).
+
+| File | Purpose | Run | Tests |
+|---|---|---|---|
+| `tools/launcher/app.py` | `main(argv)`: modes (window, browser, `--no-window`, `--smoke`), single instance, lifetime. | `make launcher`; `.venv/bin/python -I tools/run.py launcher [--no-window] [--port N] [--smoke]` | `tests/test_launcher_system.py` |
+| `tools/launcher/server.py`, `tools/launcher/api.py` | Loopback HTTP server (Host/Origin/`X-Launcher` checks, static files, `/api/alive`) and the route table. | via app | `tests/test_launcher_api.py` |
+| `tools/launcher/service.py`, `tools/launcher/skins_svc.py` | State, refusals and actions behind the routes; the skins part. | via api | `tests/test_launcher_api.py` |
+| `tools/launcher/jobs.py` | One background job at a time: progress, cancel, `ready` plans. | via service | `tests/test_launcher_api.py`, `tests/test_launcher_install.py` |
+| `tools/launcher/install.py`, `tools/launcher/downloads.py` | Plan/apply/uninstall over `install_pack`, `install_voices`, `skins`; MB progress and cancel of the text download. | via service | `tests/test_launcher_install.py` |
+| `tools/launcher/game.py`, `tools/launcher/system.py` | Game flavor, write probe, running process; OS actions («Allow Local Files», launch, administrator rights). | via service | `tests/test_launcher_system.py` |
+| `tools/launcher/window.py`, `tools/launcher/dialogs.py` | pywebview window with its close question; file dialogs without pywebview. | via app | `tests/test_launcher_system.py` |
+| `tools/launcher/studio_ctl.py`, `tools/launcher/instance.py`, `tools/launcher/errors.py` | Studio in the same process and the originals job; lock file of the running launcher; exceptions → Ukrainian text for the player. | via service, app | `tests/test_launcher_system.py` |
 
 ## Repo checks
 
