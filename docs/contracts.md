@@ -23,6 +23,7 @@ no game data); **D** = real data — local built pack + CASC-extracted EN origin
 | 0006 | Upstream/Blizzard text never in git (cache only); text pack complete | `test_blocks_upstream_and_blizzard_text`, `test_blocks_renamed_game_text_by_content`, `test_textpack.py`; completeness contract below | S + D |
 | 0007 | AI lines CC BY-NC 4.0 and labelled «ШІ»; live lines CC BY 4.0 | `test_publish_marks_ai_lines_with_engine_license`, `test_unknown_engine_defaults_to_nc_and_live_lines_have_no_license`, `test_ai_takes_marked_in_manifest` | S |
 | 0008 | LAN play with any localization keeps working — client-side files only | `test_lan_forbidden_paths_adr_0008`, `test_plan_never_writes_lan_breaking_files`, `test_lan_install_is_client_side_only`; 2 clients with different localizations in a LAN game | S + D + M |
+| 0009 | Launcher artifact holds only git-tracked files; writes only after the player's click, with backup and undo; skins are textures/models only | tests arrive with `feat/launcher` units (build allowlist, apply after plan, skins filter); ❓ skins in a LAN game of 2 clients | S + M |
 
 ## Text-pack contracts
 
