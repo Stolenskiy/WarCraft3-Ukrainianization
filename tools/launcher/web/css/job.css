@@ -1,0 +1,18 @@
+/* Робота: прогрес вишивається рушниковою смугою. */
+.job { display: grid; gap: 16px; align-content: start; max-width: 640px; }
+.side .job { align-self: center; }
+.phase { font-size: 18px; }
+.band { position: relative; height: 56px; overflow: hidden; border: solid #0e1011; border-width: 1px 0; background: var(--linen) var(--band-holes) 0 50% / auto 44px repeat-x; box-shadow: 0 6px 16px #0007; }
+.band i, .band.unknown::after { position: absolute; inset: 0 auto 0 0; background: var(--band) 0 50% / auto 44px repeat-x; transition: width .5s linear; }
+/* Невідомий обсяг — окремий шар: інакше смуга «відступала» б від 100% до справжнього значення. */
+.band.unknown::after { content: ""; width: 100%; clip-path: inset(0 78% 0 0); animation: sew 3.600s ease-in-out infinite alternate; }
+@keyframes sew { to { clip-path: inset(0 0 0 78%); } }
+@media (prefers-reduced-motion: reduce) { .band.unknown::after { clip-path: inset(0 50% 0 0); } }
+.counter { min-height: 24px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.log { max-height: 180px; margin: 0 0 8px; padding: 12px 14px; overflow: auto; border: 1px solid #0e1011; background: #121416; color: #d3cdbf; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.facts { display: grid; gap: 12px; }
+.facts li { display: grid; grid-template-columns: 136px 1fr; gap: 14px; }
+.facts b { font: 700 17px/1.4 var(--head); }
+.sheet .more, .sheet .warn { margin-top: 14px; }
+.warn { padding-left: 12px; border-left: 3px solid var(--ink-dim); }
+.stop { color: var(--bad); }

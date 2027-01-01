@@ -1,0 +1,56 @@
+/* Камінь — приміщення, залізо — те, що натискають, полотно — те, що вже є у грі, вогонь — наступний крок. */
+:root {
+  color-scheme: dark;
+  --stone: #2c3236; --stone-deep: #1b1f21; --slab: #22272af2; --seam: #14171a; --edge: #4d565b;
+  --text: #efe8d8; --dim: #c3bcac; --fire: #f2b64f; --fire-soft: #ffe3a6; --bad: #ffb3a0;
+  --linen: #d8d0bd; --linen-deep: #bfb59d; --ink: #25221d; --ink-dim: #514a3d; --link-ink: #7d1b18;
+  --red-thread: #9c2420; --black-thread: #26262c; --hole: #8d8164;
+  --head: "Palatino Linotype", Palatino, "PT Serif", "Noto Serif", Georgia, serif;
+  --body: "Segoe UI", "Seravek", "PT Sans", "Noto Sans", system-ui, sans-serif;
+  --gutter: clamp(24px, 4vw, 52px);
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden;
+  font: 16px/1.5 var(--body); color: var(--text); background: var(--stone) url("../art/wall.svg") 50% 0;
+}
+/* Темніше донизу, щоб текст на мурі лишався чітким. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(#14171a59, #14171aa6 55%, #14171acc); }
+
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1 { font: 700 34px/1.12 var(--head); color: var(--fire-soft); text-wrap: balance; }
+h1:focus { outline: none; }
+h2 { font: 700 20px/1.25 var(--head); }
+h3 { font: 700 18px/1.25 var(--head); }
+small { font-size: 14px; }
+code { font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+a { color: inherit; text-underline-offset: 3px; }
+.lead { font-size: 18px; }
+.hint { color: var(--dim); font-size: 15px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#beam {
+  position: relative; z-index: 2; display: flex; align-items: stretch; justify-content: space-between; height: 58px; padding: 0 var(--gutter);
+  background: linear-gradient(#5b6266, #41474b 12%, #33383c 70%, #1d2022 96%); border-bottom: 2px solid #0e1011; box-shadow: 0 10px 22px #0009;
+}
+#beam nav { display: flex; margin-left: -18px; }
+#view { overflow: auto; scrollbar-color: #596268 transparent; }
+#legal { padding: 7px var(--gutter) 9px; font-size: 13px; color: var(--dim); background: #14171a99; text-align: center; }
+
+.slab { background: var(--slab); border: 1px solid var(--seam); box-shadow: inset 0 2px 5px #0009, 0 1px 0 var(--edge); }
+.linen {
+  color: var(--ink);
+  background: repeating-linear-gradient(0deg, #0000 0 2px, #6b5d3d12 2px 3px), repeating-linear-gradient(90deg, #0000 0 2px, #6b5d3d14 2px 3px), var(--linen);
+}
+.sheet { padding: 20px 24px; border-left: 7px double var(--red-thread); border-right: 7px double var(--red-thread); }
+.sheet .hint, .sheet p { color: inherit; }
+.stitch { display: block; overflow: visible; }
+
+.wait, .fullstop { display: grid; place-items: center; height: 100%; }
+.wait { color: var(--dim); font: 22px var(--head); }
+.fullstop .sheet { display: grid; gap: 14px; justify-items: start; max-width: 540px; padding: 32px 36px; }
+.fullstop h1 { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
