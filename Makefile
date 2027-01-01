@@ -1,12 +1,12 @@
 PY := .venv/bin/python -I
 PYTHON311 ?= python3.11
-CORE_TESTS_A := tests/test_studio_core.py tests/test_eq.py tests/test_install_voices.py tests/test_docs_sync.py
+CORE_TESTS_A := tests/test_studio_core.py tests/test_eq.py tests/test_install_voices.py tests/test_docs_sync.py tests/test_launcher_system.py tests/test_launcher_api.py
 CORE_TESTS_B := tests/test_studio_proc.py tests/test_ai_autofit.py tests/test_character.py tests/test_skins.py
 CORE_TESTS_C := tests/test_gameconf.py tests/test_windows.py tests/test_run.py tests/test_textpack.py tests/test_text_overrides.py tests/test_repack_merge.py tests/test_install_pack.py tests/test_campaign131.py tests/test_wc3map.py tests/test_install_all.py tests/test_aistudio.py tests/test_contracts_synthetic.py tests/test_ui_strings.py
-CORE_TESTS_D := tests/test_voices.py tests/test_guard_no_audio.py tests/test_doctor.py tests/test_game_root_api.py tests/test_module_maps.py tests/test_docs_index.py
+CORE_TESTS_D := tests/test_voices.py tests/test_guard_no_audio.py tests/test_doctor.py tests/test_game_root_api.py tests/test_module_maps.py tests/test_docs_index.py tests/test_launcher_install.py
 RUN := $(PY) tools/run.py
 
-.PHONY: studio test test-core lint guard check check-voices contracts verify doctor hooks publish-voice refs \
+.PHONY: studio launcher test test-core lint guard check check-voices contracts verify doctor hooks publish-voice refs \
         setup setup-dev setup-refs install-voices install-text install install-all transcripts-local transcribe uninstall-voices ai-voice ai-setup ai-status docker game-root
 
 verify:      ## «перевір мою зміну» (≤ 20 с, без Chrome): lint + guard + check-voices + test-core
@@ -16,6 +16,9 @@ check: lint guard check-voices test   ## те саме, що CI на GitHub (+ e
 
 studio:      ## веб-студія запису озвучки (http://127.0.0.1:8765)
 	$(RUN) studio
+
+launcher:    ## лаунчер для гравця: українізація, озвучка, скіни, студія кнопками (без pywebview — у браузері)
+	$(RUN) launcher
 
 test:        ## усі тести (ядро, API, UI у Chrome з фейковим мікрофоном) + покриття з порогом
 	$(PY) -m pytest -q -s --cov
