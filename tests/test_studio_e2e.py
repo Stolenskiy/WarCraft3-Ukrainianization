@@ -677,3 +677,13 @@ def test_ai_variants_section(page):
     pg.locator("#aiSection [data-ai-discard='peonyes1.ai3.wav']").click()
     pg.wait_for_function("() => document.querySelectorAll('#aiSection .ai-take').length === 2")
     assert not pg.errors, pg.errors
+
+
+def test_studio_without_lines_says_what_to_do_and_wakes_up(page):
+    """Чиста установка: реплік із гри ще немає. Раніше сторінка мовчки лишалася на «Завантаження…»."""
+    page.route("**/api/catalogs", lambda r: r.fulfill(json=[]))
+    page.reload()
+    page.wait_for_selector("#main:has-text('Підготувати й відкрити студію')")
+    assert "Завантаження" not in page.inner_text("body")
+    page.unroute("**/api/catalogs")
+    page.wait_for_selector(".cue")                          # репліки з'явилися — сторінка ожила сама

@@ -29,6 +29,17 @@ window.addEventListener("resize", () => waves.forEach((_, id) => drawWave(id)));
 
 window.addEventListener("beforeunload", (e) => { if (Rec.on) { e.preventDefault(); e.returnValue = ""; } });
 
+/** Реплік ще немає: їх дістають із гри. Щойно з'являться, сторінка оновиться сама. */
+function noLines() {
+  $("#unitTitle").textContent = "Реплік ще немає";
+  $("#unitSub").textContent = "спершу дістаньте їх із гри";
+  $("#main").innerHTML = `<div class="empty" role="status"><h2>Студія ще не має реплік</h2>
+    <p>Їх треба один раз дістати з вашої гри. Поверніться в лаунчер, відкрийте «Своя озвучка» і натисніть «Підготувати й відкрити студію».</p>
+    <p>Якщо запускаєте студію з вихідного коду: <code>make refs</code>, потім запустіть її знову.</p>
+    <p>Коли репліки будуть готові, ця сторінка оновиться сама.</p></div>`;
+  setInterval(async () => { if ((await getJSON("/api/catalogs").catch(() => [])).length) location.reload(); }, 3000);
+}
+
 (async () => {
   await settingsSetup();
   S.catalogs = await getJSON("/api/catalogs");
@@ -38,5 +49,5 @@ window.addEventListener("beforeunload", (e) => { if (Rec.on) { e.preventDefault(
     const c = S.catalogs[0];
     pos = c && { cid: c.id, gid: c.groups[0]?.id };
   }
-  if (pos) await openUnit(pos.cid, pos.gid);
+  if (pos) await openUnit(pos.cid, pos.gid); else noLines();
 })().catch((e) => { $("#main").innerHTML = `<div class="empty">Помилка: ${esc(e.message)}</div>`; });

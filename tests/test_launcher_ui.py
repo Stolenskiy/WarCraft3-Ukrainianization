@@ -329,16 +329,22 @@ def test_skins_import_error(launcher):
     assert "бракує місця" in pg.inner_text(".job")
 
 
-def test_studio_start_stop_and_originals(launcher):
+def test_studio_first_open_prepares_lines(launcher):
+    """Без реплік із гри студія порожня: перше відкриття дістає їх саме й лише тоді відкриває студію."""
     pg = launcher("empty")
     key(pg, "tab-studio").click()
+    assert key(pg, "originals").count() == 0
     key(pg, "studio-start").click()
     key(pg, "studio-stop").click()
     pg.wait_for_selector("[data-k=studio-stop]", state="detached")
+    pg.wait_for_selector("text=980 реплік")
+    assert [p for p, _ in pg.mock.calls if p.startswith("/api/studio/")] == ["/api/studio/originals", "/api/studio/start", "/api/studio/stop"]
+    key(pg, "studio-start").click()                                                 # далі відкривається одразу
+    pg.wait_for_selector("[data-k=studio-stop]")
+    assert len(sent(pg, "/api/studio/originals")) == 1
     key(pg, "originals").click()
     title(pg, "Оригінали готові")
-    key(pg, "job-close").click()
-    pg.wait_for_selector("text=980 реплік")
+    assert len(sent(pg, "/api/studio/start")) == 2
 
 
 def test_keyboard_and_focus(launcher):
