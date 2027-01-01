@@ -49,6 +49,7 @@ POST /api/local-files                                             → State   (t
 GET  /api/voices            {authors:[{id,name,local,license,files,coverage}], choice:{default:[id…]}}
 POST /api/voices/choice {default:[id…]}                           → same as GET
 GET  /api/skins             Skins
+GET  /skins/<id>/preview    preview image of a pack (only the file named in `preview`; 404 otherwise)
 POST /api/skins/import {pick:"zip"|"folder"} | {path}             → Skins   (copies into the data home)
 POST /api/skins/remove {id}                                       → Skins   (our copy → `skins/.trash/`; 400 while the pack is installed)
 POST /api/skins/apply {enabled:[id…], ack_network:true}           → Job     (kind "skins"; list order = priority, last wins; [] = restore originals)
@@ -72,7 +73,7 @@ Job    {id, kind, state:"running"|"ready"|"done"|"error"|"cancelled", phase:str,
         log:[str], result:obj|null, error:str|null}        # "ready" only for kind "plan": waiting for apply
 plan.result   {text:{new,update,same,skipped:[{rel,reason}],commit,campaigns:int}|null, voice:{files,same,skipped:[…]}|null, warnings:[str], local_files:bool|null}
 apply.result  {text:{installed,unchanged}|null, voice:{installed,unchanged}|null, local_files:bool}
-Skins  {packs:[{id,title,author,description,files,size_mb,preview:str|null,enabled:bool,installed:bool,skipped:[{rel,reason}],conflicts:[{with:id,files:int}],has_models:bool}],
+Skins  {packs:[{id,title,author,description,files,size_mb,preview:str|null (file name in the pack),enabled:bool,installed:bool,skipped:[{rel,reason}],conflicts:[{with:id,files:int}],has_models:bool}],
         installed:[id…], folder:str, warning:str}          # enabled = last applied selection; array order of packs = priority
 ```
 One job at a time (409 with the running job otherwise). `phase` is a short Ukrainian phrase for the player.
