@@ -29,6 +29,12 @@ def frozen() -> bool:
     return bool(getattr(sys, "frozen", False))
 
 
+def web_types() -> None:
+    """Типи файлів сторінки — наші, а не з реєстру Windows: там для .js буває text/plain, і скрипти не запускаються."""
+    for ext, kind in ((".js", "text/javascript"), (".css", "text/css"), (".svg", "image/svg+xml")):
+        mimetypes.add_type(kind, ext)
+
+
 def prepare() -> None:
     """Один раз на старті. Без цього на чужому комп'ютері: сторінка без скриптів (у реєстрі Windows для .js буває
     text/plain), «CERTIFICATE_VERIFY_FAILED» (вбудований Python шукає сертифікати там, де його збирали) і чорні
@@ -36,8 +42,7 @@ def prepare() -> None:
     for out in (sys.stdout, sys.stderr):                   # у віконній програмі їх немає; консоль Windows — не завжди UTF-8
         if hasattr(out, "reconfigure"):
             out.reconfigure(encoding="utf-8", errors="replace")
-    for ext, kind in ((".js", "text/javascript"), (".css", "text/css"), (".svg", "image/svg+xml")):
-        mimetypes.add_type(kind, ext)
+    web_types()
     if not ssl.get_default_verify_paths().cafile:
         ca = Path("/etc/ssl/cert.pem")
         try:

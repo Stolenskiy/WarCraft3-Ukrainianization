@@ -384,6 +384,7 @@ def test_interrupted_at_every_disk_operation(world, monkeypatch, killed):
     for stop in range(1, 1000):
         n = [0]
         with monkeypatch.context() as m:
+            m.setattr(iv, "LOCK_WAITS", ())                       # інакше у Windows кожен обрив чекає ~13 с
             for name in CALLS:
                 m.setattr(os, name, _flaky(getattr(os, name), n, stop, killed))
             try:

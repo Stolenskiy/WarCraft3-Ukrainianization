@@ -1,12 +1,13 @@
 """tools/launcher: HTTP — захист, кожен маршрут (успіх і відмова), одне завдання за раз. Без мережі, Chrome і гри (launcher_fakes)."""
 import json
+import mimetypes
 import sys
 import threading
 from urllib.parse import quote
 
 import launcher_fakes as lf
 import pytest
-from launcher import api, server
+from launcher import api, server, system
 from launcher.errors import LauncherError
 
 
@@ -70,6 +71,9 @@ def test_size_limit_unknown_route_and_method(c):
 
 
 def test_static_and_traversal(c, tmp_path, monkeypatch):
+    mimetypes.init()
+    monkeypatch.setitem(mimetypes.types_map, ".js", "text/plain")       # так буває в реєстрі Windows
+    system.web_types()
     web = tmp_path / "web"
     (web / "js").mkdir(parents=True)
     monkeypatch.setattr(server, "WEB", web)
