@@ -82,7 +82,7 @@ Package `tools/launcher/`; HTTP contract in `docs/plans/launcher.md`. Tests shar
 | `tools/guard_no_audio.py` | Fails if tracked/indexed files contain audio, game resources, upstream/Blizzard text or secrets. | `make guard`, `.githooks/pre-commit` | `tests/test_guard_no_audio.py` |
 | `tools/check_voices.py` | Validate `voices/<author>/` packs: manifest, license, FLAC format, no original audio. | `make check-voices` | `tests/test_voices.py`, `tests/test_guard_no_audio.py` |
 | `tools/doctor.py` | Environment report (python 3.11/uv, ffmpeg, node, Chrome) with install hints; runs on system python before setup. | `make doctor` | `tests/test_doctor.py`, `tests/test_windows.py` |
-| `tools/jscheck.mjs` | Syntax-check every ES module in `tools/studio/web/js/` with `node --check`. | lint step of `.venv/bin/python -I tools/run.py verify` / `check`; `make lint` uses its own node loop | `tests/test_run.py` |
+| `tools/jscheck.mjs` | Syntax-check every ES module in `tools/studio/web/js/` and `tools/launcher/web/js/` with `node --check`. | lint step of `.venv/bin/python -I tools/run.py verify` / `check`; `make lint` uses its own node loop | `tests/test_run.py` |
 
 ## AI CLI and workers
 
