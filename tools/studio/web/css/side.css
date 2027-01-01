@@ -33,6 +33,7 @@
 .cue .st.mute { border-style: dashed; }
 .cue .ru { font-weight: 500; }
 .cue .ua { color: var(--muted); font-size: 13px; margin-top: 1px; }
+.cue .ua.solo { color: var(--text); font-size: inherit; }
 .cue .ua:empty::before { content: "— немає тексту —"; color: var(--faint); }
 .cue .tag { font-size: 11px; color: var(--faint); white-space: nowrap; margin-top: 3px; text-align: right; }
 .cue.mute .ru { color: var(--faint); }

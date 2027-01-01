@@ -687,3 +687,11 @@ def test_studio_without_lines_says_what_to_do_and_wakes_up(page):
     assert "Завантаження" not in page.inner_text("body")
     page.unroute("**/api/catalogs")
     page.wait_for_selector(".cue")                          # репліки з'явилися — сторінка ожила сама
+
+
+def test_cues_without_original_text_show_ua_once(page):
+    """У гравця текстів оригіналу немає: у списку лише українська репліка, без пояснення в кожному рядку."""
+    cues = page.inner_text("#cues")
+    assert "тексту оригіналу немає" not in page.inner_text(".cue:has(.solo)") and "Гей!" in cues
+    assert page.evaluate("""() => { const t = document.querySelector('.unit-btn-text').getBoundingClientRect(),
+        b = document.querySelector('#unitBtn').getBoundingClientRect(); return t.right <= b.right; }""")
