@@ -76,6 +76,11 @@ class Jobs:
         j = self.last
         return j if j and j.state == "running" else None
 
+    @property
+    def held(self) -> bool:
+        """Триває exclusive(): велике копіювання скінів може йти хвилини."""
+        return self._held
+
     def get(self, jid: object) -> Job:
         j = self._jobs.get(jid) if isinstance(jid, str) else None
         if j is None:
@@ -144,11 +149,11 @@ class Jobs:
             job.state, job.payload, job.phase = "cancelled", None, "Скасовано"
         return job
 
-    def shutdown(self, timeout: float = 600) -> None:
+    def shutdown(self) -> None:
         """Вихід: підготовку скасовуємо, запис у гру дочікуємо до кінця."""
         job = self.running
         if not job or not job.thread:
             return
         if not job.writes:
             job.cancel()
-        job.thread.join(timeout if job.writes else 5)
+        job.thread.join(None if job.writes else 5)

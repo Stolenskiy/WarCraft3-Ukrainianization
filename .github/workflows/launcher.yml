@@ -7,7 +7,7 @@ on:
   push:
     tags: ["launcher-v*"]
   pull_request:
-    paths: ["packaging/**", "tools/launcher/**", "tools/skins.py", ".github/workflows/launcher.yml"]
+    paths: ["packaging/**", "tools/**", "data/targets/**", ".github/workflows/launcher.yml"]
 
 permissions:
   contents: read

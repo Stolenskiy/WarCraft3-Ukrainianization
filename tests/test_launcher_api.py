@@ -81,7 +81,7 @@ def test_static_and_traversal(c, tmp_path, monkeypatch):
     assert "ЮЇ" in c.raw("/")[2].decode()
     code, h, _ = c.raw("/web/js/a.js")
     assert code == 200 and h["Content-Type"] == "text/javascript; charset=utf-8" and h["X-Content-Type-Options"] == "nosniff"
-    for bad in ("/web/../secret.txt", "/web/%2e%2e/secret.txt", "/web/..%2fsecret.txt", "/web//etc/hosts", "/web/js", "/web/%00"):
+    for bad in ("/web/../secret.txt", "/web/%2e%2e/secret.txt", "/web/..%2fsecret.txt", "/web//etc/hosts", "/web/js", "/web/%00", "/web/%5C%5Cserver%5Cshare", "/web/C:%5Ca"):
         assert c.raw(bad)[0] == 404, bad
 
 

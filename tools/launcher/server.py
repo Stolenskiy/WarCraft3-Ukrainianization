@@ -132,7 +132,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, html.encode(), "text/html; charset=utf-8")
 
     def _static(self, rel: str) -> None:
-        p = (WEB / rel).resolve() if "\0" not in rel else WEB
+        # «\\\\хост\\тека» чи «C:» у Windows не мають дійти навіть до resolve(): той звернувся б до чужого сервера
+        p = WEB if any(c in rel for c in "\0\\:") or rel.startswith("/") else (WEB / rel).resolve()
         self._file(p if p.is_relative_to(WEB.resolve()) else None)
 
     def _preview(self, sid: str) -> None:

@@ -4,6 +4,7 @@ import http.server
 import shutil
 import threading
 
+import install_pack
 import install_voices
 import launcher_fakes as lf
 import pytest
@@ -62,12 +63,28 @@ def test_interrupted_write_is_remembered_until_finished_or_undone(c, w, monkeypa
     with monkeypatch.context() as m:
         m.setattr(install_voices, "apply", cut)
         assert c.run("/api/apply", {"id": plan["id"]})["state"] == "error"
-    assert left() == ["text", "voice"]                                       # позначка на диску, тож переживе й перезапуск
-    assert unfinished.get(w.svc.root, w.game) == ["text", "voice"] and unfinished.get(w.svc.root, w.game / "інша") == []
+    assert left() == ["voice"]                                       # позначка на диску, тож переживе й перезапуск
+    assert unfinished.get(w.svc.root, w.game) == ["voice"] and unfinished.get(w.svc.root, w.game / "інша") == []
     assert c.run("/api/apply", {"id": plan["id"]})["state"] == "done" and left() == []
     unfinished.begin(w.svc.root, w.game, ["text", "campaigns", "voice"])
     c.run("/api/uninstall", {"parts": ["text", "voice"]})
     assert left() == []
+
+
+def test_rolled_back_text_is_not_called_unfinished(c, w, monkeypatch):
+    def fail(*a, **k):
+        raise install_pack.PackError("запис перервано; зроблене відкочено")
+    plan = c.run("/api/plan", ALL)
+    monkeypatch.setattr(install_pack, "apply_text", fail)
+    assert c.run("/api/apply", {"id": plan["id"]})["state"] == "error" and c("/api/state")[1]["unfinished"] == []
+    unfinished.begin(w.svc.root, w.game, ["text"])                            # обірване раніше лишається обірваним
+    assert c.run("/api/apply", {"id": plan["id"]})["state"] == "error" and c("/api/state")[1]["unfinished"] == ["text"]
+
+
+def test_skin_copying_counts_as_work(w):
+    assert w.svc.busy() is None
+    with w.svc.jobs.exclusive():
+        assert "скінів" in w.svc.busy()
 
 
 def test_uninstall_when_nothing_installed_creates_nothing(c, w):
@@ -156,7 +173,7 @@ def test_voice_failure_midway_is_undoable(c, w, monkeypatch):
     real = install_voices.shutil.copy2
 
     def full_disk(src, dst, **k):
-        if lf.Path(dst).name == "PeonYes2.wav" and lf.Path(src) == wav:
+        if lf.Path(dst).name == "PeonYes2.wav.ua-part" and lf.Path(src) == wav:
             lf.Path(dst).write_bytes(b"RI")
             raise OSError(errno.ENOSPC, "No space left on device")
         return real(src, dst, **k)

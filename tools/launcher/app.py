@@ -72,7 +72,7 @@ def idle(srv: Server) -> bool:
     """Режим браузера: чи вже ніхто не користується програмою."""
     svc = srv.svc
     studio = svc.studio.url is not None and time.monotonic() - svc.studio.used < STUDIO_IDLE
-    return srv.pages == 0 and not svc.jobs.running and not studio
+    return srv.pages == 0 and not svc.jobs.running and not svc.jobs.held and not studio
 
 
 def wait_browser(srv: Server, stop: threading.Event, poll: float = 1.0) -> None:
@@ -104,6 +104,7 @@ def serve(a: argparse.Namespace, inst: Instance) -> int:
     srv = Server(a.port, Service(inst.dir.parent.parent))
     svc, stop = srv.svc, threading.Event()
     svc.quit = stop.set
+    svc.clean_skins()
     srv.start()
     try:
         inst.publish(srv.url)
@@ -140,7 +141,8 @@ def main(argv: list[str] | None = None) -> int:
         if not inst.acquire(wait=20 if a.after_elevate else 0):
             url = inst.show_running()
             if url is None:
-                tell("Лаунчер уже запущено, але він не відповідає. Закрийте його (за потреби перезавантажте комп'ютер) і відкрийте знову.")
+                tell("Лаунчер уже запущено, але він не відповідає. Якщо ви щойно закрили його під час встановлення, він ще дописує файли гри: "
+                     "зачекайте кілька хвилин і відкрийте знову. Якщо не допомогло, перезавантажте комп'ютер.")
                 return 1
             print(f"Лаунчер уже запущено: {url}")
             return 0

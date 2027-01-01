@@ -162,6 +162,87 @@ def test_install_replacing_entry_in_materialized_dir_restores_link(world):
     assert os.readlink(game / "Units/orc/grunt").replace("\\", "/").startswith("../../Mods") and _tree(game / "Mods") == mods_before
 
 
+REL = "Units/orc/peon/peonyes1.wav"
+
+
+@pytest.mark.parametrize("moment", ["до заміни", "після заміни"])
+@pytest.mark.parametrize("original", [b"GAME", None])
+@pytest.mark.parametrize("again", [True, False])
+def test_killed_install_never_loses_the_original(world, tmp_path, monkeypatch, moment, original, again):
+    """Знімок гри в мить запису файлу = те, що лишає вбитий процес. Повторне встановлення чи відкат повертають оригінал."""
+    import shutil
+    iv, root, game = world
+    dead, real = tmp_path / "dead", iv._put
+    if original:
+        (game / REL).write_bytes(original)
+
+    def put(src, t):
+        if moment == "після заміни":
+            real(src, t)
+        if t == game / REL:
+            shutil.copytree(game, dead, symlinks=True)
+        real(src, t)
+    src = {REL: root / "game-files" / REL}
+    monkeypatch.setattr(iv, "_put", put)
+    iv.apply(game, root, sources=src)
+    monkeypatch.setattr(iv, "_put", real)
+    if again:
+        iv.apply(dead, root, sources=src)
+        assert (dead / REL).read_bytes()[:4] == b"RIFF"
+    iv.uninstall(dead)
+    assert ((dead / REL).read_bytes() if (dead / REL).exists() else None) == original
+    assert iv._load(dead)["files"] == {}
+
+
+def test_update_keeps_a_file_the_player_put_over_ours(world):
+    iv, root, game = world
+    src = {REL: root / "game-files" / REL}
+    iv.apply(game, root, sources=src)
+    (game / REL).write_bytes(b"PLAYER")
+    iv.apply(game, root, sources=src)
+    assert (game / REL).read_bytes()[:4] == b"RIFF"
+    iv.uninstall(game)
+    assert (game / REL).read_bytes() == b"PLAYER"
+
+
+def test_failed_write_and_failed_restore_can_be_repeated(world, monkeypatch):
+    iv, root, game = world
+    src, real = {REL: root / "game-files" / REL}, iv._put
+    (game / REL).write_bytes(b"GAME")
+
+    def locked(s, t):
+        if t == game / REL:
+            raise PermissionError("зайнято")
+        real(s, t)
+    monkeypatch.setattr(iv, "_put", locked)
+    with pytest.raises(PermissionError):
+        iv.apply(game, root, sources=src)
+    assert (game / REL).read_bytes() == b"GAME" and iv._load(game)["files"] == {}
+    monkeypatch.setattr(iv, "_put", real)
+    iv.apply(game, root, sources=src)
+    monkeypatch.setattr(iv, "_put", locked)
+    with pytest.raises(PermissionError):
+        iv.uninstall(game)
+    assert (game / REL).read_bytes()[:4] == b"RIFF"
+    monkeypatch.setattr(iv, "_put", real)
+    assert iv.uninstall(game)["removed"] == 1 and (game / REL).read_bytes() == b"GAME"
+
+
+def test_short_file_lock_is_waited_out(world, monkeypatch):
+    iv, root, game = world
+    real, calls = os.replace, []
+
+    def busy(a, b):
+        calls.append(b)
+        if len(calls) < 3:
+            raise PermissionError("антивірус")
+        real(a, b)
+    monkeypatch.setattr(iv, "LOCK_WAITS", (0, 0, 0))
+    monkeypatch.setattr(iv.os, "replace", busy)
+    iv._save(game, {"files": {}, "materialized": {}})
+    assert len(calls) == 3 and (game / "Backups/ua-voices/manifest.json").is_file()
+
+
 def test_cli_plan_apply_uninstall(world, capsys):
     iv, root, game = world
     assert iv.main([]) == 0 and "МАТЕРІАЛІЗУЮ Units/orc/grunt" in capsys.readouterr().out

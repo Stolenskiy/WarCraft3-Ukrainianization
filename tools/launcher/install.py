@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import install_all
@@ -124,37 +125,29 @@ def plan(job: Job, root: Path, game: Path, parts: list[str], campaigns: bool) ->
 
 # ---------------------------------------------------------------- запис
 def _apply_voice(job: Job, root: Path, game: Path, ready: dict[str, Path]) -> dict:
-    """По одному файлу: install_voices.apply записує маніфест наприкінці виклику, тож збій посеред великого пакета
-    лишив би в грі файли, про які відкат не знає. Обірваний файл повертаємо до того, що було."""
+    """По одному файлу — щоб показувати хід. Про збій посеред файлу дбає сам install_voices.apply."""
     lost = [p for p in ready.values() if not p.is_file()]
     if lost:
         raise LauncherError("Підготовлена озвучка зникла з диска. Підготуйте встановлення ще раз.")
     job.step("Записую озвучку", total=len(ready), unit="files")
     done = {"installed": 0, "unchanged": 0}
     for rel, wav in ready.items():
-        t = game / rel
-        before = iv.sha(t) if t.is_file() else None
-        try:
-            r = iv.apply(game, root, sources={rel: wav})
-        except (OSError, iv.InstallError):
-            if t.is_file() and not t.is_symlink() and iv.sha(t) != before:
-                t.unlink()
-                if before is not None and rel not in iv._load(game)["files"]:
-                    shutil.copy2(game / "Backups/ua-voices/originals" / rel, t)
-            raise
+        r = iv.apply(game, root, sources={rel: wav})
         done["installed"] += r["installed"]
         done["unchanged"] += 1 - r["installed"] - len(r["skipped"])
         job.tick()
     return done
 
 
-def apply(job: Job, root: Path, payload: dict) -> dict:
+def apply(job: Job, root: Path, payload: dict, settled: Callable[[list[str]], None] = lambda parts: None) -> dict:
+    """settled — ці частини вже цілі (позначка «не завершено» їм не потрібна)."""
     game, out = payload["game"], {"text": None, "voice": None, "local_files": False}
     text, voice = payload["text"], payload["voice"]
     if text:
         job.step("Записую переклад у гру")
         r = install_pack.apply_text(text["root"], text["files"], text["meta"])
         out["text"] = {"installed": r["installed"], "unchanged": r["unchanged"]}
+        settled(["text", "campaigns"])
     if voice:
         try:
             out["voice"] = _apply_voice(job, root, game, voice)
@@ -189,5 +182,6 @@ def uninstall(job: Job, game: Path, parts: list[str], skins) -> dict:
         for line in r["log"]:
             if line.startswith("SKIP"):
                 job.log(line)
-        out[part] = {"removed": r["removed"], "kept": len(m["files"]) - r["removed"]}
+        kept = sum(line.startswith("SKIP ") and line[5:].split(": ")[0] in m["files"] for line in r["log"])
+        out[part] = {"removed": r["removed"], "kept": kept}
     return out

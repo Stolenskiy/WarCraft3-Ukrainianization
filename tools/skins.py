@@ -28,9 +28,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python -I` не додає теку скрипта
 import install_pack as ip  # noqa: E402
 import install_voices as iv  # noqa: E402
-from skinpack import SkinError, conflicts, cosmetic, import_pack, key, pack_files, packs, remove_pack, skins_dir  # noqa: E402
+from skinpack import SkinError, clean, conflicts, cosmetic, import_pack, key, pack_files, packs, remove_pack, skins_dir  # noqa: E402
 
-__all__ = ["SkinError", "apply", "conflicts", "import_pack", "installed", "interrupted", "packs", "plan", "remove_pack", "skins_dir", "uninstall"]
+__all__ = ["SkinError", "apply", "clean", "conflicts", "import_pack", "installed", "interrupted", "packs", "plan", "remove_pack", "skins_dir", "uninstall"]
 NS = "Backups/ua-skins"
 EMPTY = {"packs": [], "files": {}, "materialized": {}, "dirs": []}
 CHANGED = "файл змінено після встановлення — лишаємо вашу версію"
@@ -83,7 +83,7 @@ def _save(game: Path, man: dict) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(man, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, p)
+    iv.replace(tmp, p)
 
 
 def _folders(rels) -> dict[str, str]:
@@ -224,7 +224,7 @@ def _swap(game: Path, j: Job, undo: list) -> None:
     if j.state == "ours":
         prev.parent.mkdir(parents=True, exist_ok=True)
         undo.append((t, prev))
-        os.replace(t, prev)
+        iv.replace(t, prev)
     elif t.is_symlink():
         undo.append((t, os.readlink(t)))
         t.unlink()

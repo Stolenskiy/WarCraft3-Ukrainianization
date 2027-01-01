@@ -36,6 +36,11 @@ class SkinsMixin:
             raise LauncherError("У цій збірці лаунчера немає скінів.")
         return mod
 
+    def clean_skins(self) -> None:
+        mod = self._skins()
+        if mod:
+            mod.clean(self.root)
+
     def _installed_skins(self, game: Path | None) -> dict:
         mod, got = self._skins(), {}
         if mod and game:

@@ -79,14 +79,7 @@ def _load(root: Path) -> dict:
     return m
 
 
-def _put(src: Path, t: Path) -> None:
-    """Копія через сусідній тимчасовий файл + os.replace: обірваний запис не лишає в грі обрізаного файлу."""
-    part = t.with_name(t.name + ".ua-part")
-    try:
-        shutil.copy2(src, part)
-        os.replace(part, t)
-    finally:
-        part.unlink(missing_ok=True)
+_put, _is_ours, _keep_original = iv._put, iv._is_ours, iv._keep_original
 
 
 def _save(root: Path, m: dict) -> None:
@@ -94,25 +87,7 @@ def _save(root: Path, m: dict) -> None:
     p = root / NS / "manifest.json"
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, p)
-
-
-def _is_ours(info: dict | None, sha: str) -> bool:
-    """Файл у грі — наш: такий, як у маніфесті, або попередня наша версія (`was` — запис, обірваний до заміни файлу)."""
-    return bool(info) and sha in (info["sha256"], info.get("was"))
-
-
-def _keep_original(bdir: Path, rel: str, t: Path) -> None:
-    """Чужий файл → originals/<rel>. Інший оригінал, що вже там лежить, не губимо: originals-old/<rel>.<sha8>."""
-    o = bdir / "originals" / rel
-    if o.is_file():
-        if iv.sha(o) == iv.sha(t):
-            return
-        old = bdir / "originals-old" / f"{rel}.{iv.sha(o)[:8]}"
-        old.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(o, old)
-    o.parent.mkdir(parents=True, exist_ok=True)
-    _put(t, o)
+    iv.replace(tmp, p)
 
 
 def _roll_back(root: Path, undo: list, man: dict, old: dict) -> None:
@@ -241,19 +216,24 @@ def apply_text(root: Path, tree: dict[str, Path], meta: dict) -> dict:
     return {"installed": installed, "unchanged": pl["same"], "skipped": pl["skipped"], "log": log}
 
 
+def _remove(root: Path, rel: str, info: dict, log: list[str]) -> None:
+    """Прибирає наш файл і повертає оригінал із бекапу; змінений не нами — не чіпає."""
+    t, orig = root / rel, root / NS / "originals" / rel
+    if t.is_file() and not t.is_symlink() and _is_ours(info, iv.sha(t)):
+        if info.get("backup") and orig.is_file():
+            _put(orig, t)
+        else:
+            t.unlink()
+        log.append(f"REMOVED {rel}" + (" (original restored)" if info.get("backup") else ""))
+    else:
+        log.append(f"SKIP {rel}: змінений не нами або вже відсутній — не чіпаю")
+
+
 def uninstall_text(root: Path) -> dict:
-    bdir = root / NS
     man = _load(root)
     log: list[str] = []
     for rel, info in sorted(man["files"].items()):
-        t = root / rel
-        if t.is_file() and not t.is_symlink() and _is_ours(info, iv.sha(t)):
-            t.unlink()
-            if info.get("backup") and (bdir / "originals" / rel).is_file():
-                shutil.copy2(bdir / "originals" / rel, t)
-            log.append(f"REMOVED {rel}" + (" (original restored)" if info.get("backup") else ""))
-        else:
-            log.append(f"SKIP {rel}: змінений не нами або вже відсутній — не чіпаю")
+        _remove(root, rel, info, log)
     left = {}
     for lrel, i in sorted(man["materialized"].items(), reverse=True):
         if not iv._unmaterialize(root, lrel, i, log):

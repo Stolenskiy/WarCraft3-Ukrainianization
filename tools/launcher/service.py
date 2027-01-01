@@ -10,6 +10,7 @@ from typing import Any
 
 import gameconf
 import install_all
+import install_pack
 import install_voices
 import opener
 import textpack
@@ -184,9 +185,14 @@ class Service(SkinsMixin):
         parts = [p for p in install.PARTS if payload[p]] + (["campaigns"] if payload["campaigns"] else [])
 
         def work(job: Job) -> dict:
+            before = unfinished.get(self.root, game)
             unfinished.begin(self.root, game, parts)
-            out = install.apply(job, self.root, payload)
-            unfinished.end(self.root, game, [*parts, "campaigns"] if payload["text"] else parts)
+            try:
+                out = install.apply(job, self.root, payload, lambda p: unfinished.end(self.root, game, p))
+            except install_pack.PackError:            # текст відкочено повністю, до озвучки не дійшло: гра така, як до запуску
+                unfinished.end(self.root, game, [p for p in parts if p not in before])
+                raise
+            unfinished.end(self.root, game, parts)
             ready.state, ready.payload = "done", None      # після збою той самий план можна застосувати ще раз
             return out
         return self.jobs.start("apply", work, writes=True).public()
@@ -280,6 +286,8 @@ class Service(SkinsMixin):
         job = self.jobs.running
         if job and job.writes:
             return "Зараз змінюються файли гри. Якщо закрити вікно, лаунчер спершу завершить запис у фоні. Закрити?"
+        if self.jobs.held:
+            return "Ще копіюються або видаляються файли скінів. Якщо закрити зараз, цю дію доведеться почати спочатку. Закрити?"
         if self.studio.url:
             return "Студія запису ще працює. Якщо закрити лаунчер, вона теж закриється. Закрити?"
         return None

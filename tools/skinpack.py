@@ -21,6 +21,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # `python -I` не додає теку скрипта
+import install_voices as iv  # noqa: E402
 from install_pack import lan_forbidden  # noqa: E402
 
 MODELS = (".mdx", ".mdl")
@@ -291,13 +292,19 @@ def _fill(tmp: Path, entries: list, title: str, opener) -> str:
 
 
 def _move_dir(src: Path, dst: Path) -> None:
-    for i in range(6):
+    for wait in (0.2, 0.2, 0.2, 0.2, 0.2, *iv.LOCK_WAITS, None):
         try:
             return os.rename(src, dst)
         except PermissionError:                   # Windows: антивірус ще тримає щойно записані файли
-            if i == 5:
+            if wait is None:
                 raise
-            time.sleep(0.2)
+            time.sleep(wait)
+
+
+def clean(root: Path) -> None:
+    """Недокопійовані пакети вбитого процесу."""
+    for old in skins_dir(root).glob(".tmp-*"):
+        shutil.rmtree(old, ignore_errors=True)
 
 
 def import_pack(root: Path, src: Path) -> dict:
@@ -306,8 +313,7 @@ def import_pack(root: Path, src: Path) -> dict:
     with LOCK:
         tmp = base / f".tmp-{secrets.token_hex(4)}"
         try:
-            for old in base.glob(".tmp-*"):       # лишилось від убитого процесу
-                shutil.rmtree(old, ignore_errors=True)
+            clean(root)
             if src.is_dir():
                 title = _fill(tmp, _walk(src), src.resolve().name, lambda p: p.open("rb"))
             elif src.is_file():
