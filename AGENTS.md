@@ -24,6 +24,7 @@ in English when created or edited; player-facing docs (README, install guides, v
 | New line source / catalog (campaign, races) | `docs/runbooks/add-catalog.md` |
 | Studio UI test (Chrome, fake mic) | `docs/runbooks/studio-e2e-test.md` |
 | Publish / review a community voice pack | `docs/runbooks/release-voice-pack.md`, `docs/CONTRIBUTING.md` |
+| Campaign missions (RoC/TFT map text, paths, map archives) | `docs/runbooks/translate-campaign-missions.md` — read before changing anything there |
 | ANY write into the game folder | `.claude/skills/game-change/SKILL.md` |
 | AI voice studio backend (queue, engines, cleanup) / add an AI engine | `tools/aistudio/README.md`, `docs/runbooks/add-ai-engine.md` |
 | Terms UA ↔ code (дубль=take, репліка=line…) | `docs/GLOSSARY.md` |
@@ -43,7 +44,7 @@ in English when created or edited; player-facing docs (README, install guides, v
 - Game folder (resolved by `tools/gameconf.py`: `WC3_GAME_ROOT` > `data/local/settings.json` > autodetect): only via `make install-voices` / `make install-text` / `make install` (dry run by default; `APPLY=1` only with the
   owner's explicit permission this session) and the `game-change` procedure. Never touch `Data/` or `Mods/`; delete nothing we did not create (symlink materialization in `game-change` is restored on uninstall).
 - LAN play with players of any localization must keep working: localize client-side only (strings, FDF, fonts, captions, voice,
-  single-player campaign maps, text fields only). Never write to the game's `Maps/` or change its gameplay data/scripts (e.g. `*.slk`, `*func.txt`, `*.j`, `*.ai`) — ADR 0008.
+  single-player campaign maps: text fields and the next-mission path only). Never write to the game's `Maps/` or change its gameplay data/scripts (e.g. `*.slk`, `*func.txt`, `*.j`, `*.ai`) — ADR 0008.
 - Never commit game or proprietary audio, `reference*/`, `audio/`, `models/`, `game-files/`, `backups/`, `data/studio/`, `.env*`,
   `.venv`. No `git add -f`, no blind `git add -A`. Only FLAC voice packs in `voices/<author>/` are allowed (`make guard` enforces it).
 - Upstream text (warcraft-in-ua, no licence) and Blizzard text/fonts/FDF never go into git: cache is `data/local/cache/` (ADR 0006; `make guard`).

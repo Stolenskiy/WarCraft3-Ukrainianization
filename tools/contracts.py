@@ -198,10 +198,9 @@ def ua_path(rel: str, *, allow_light: bool = True) -> Path | None:
 
 def _campaign_ua(rel: str) -> Path | None:
     b = _maybe_build()
-    for r in (rel, textpack.campaign_rel(rel)) if rel.startswith("classic/") else (rel,):   # 1.31: maps are built into Campaign/
-        if b is not None and (b / r).is_file():
-            return b / r
-    if (b is not None and rel.startswith("classic/") and (b / "Campaign").is_dir()
+    if b is not None and (b / rel).is_file():
+        return b / rel
+    if (b is not None and rel.startswith("classic/") and (b / "classic").is_dir()
             and Path(rel).name.lower() not in ct.CREDITS_MAPS):
         return None                                # 1.31: the mission was not built, so the game shows English
     p = full_dir() / rel
@@ -894,7 +893,7 @@ def installed_paths() -> list[str]:
             continue
         if any(re.search(pat, rel, re.I) for pat in target.get("exclude", [])):
             continue
-        if top == "classic" and target.get("campaign_map_rebuild"):     # only the rebuilt Campaign/ maps are installed
+        if top == "classic" and target.get("campaign_map_rebuild"):     # only the rebuilt maps (already in the build tree) are installed
             continue
         rels.add(rel)
     if target.get("fonts") == "own":

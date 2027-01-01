@@ -1,16 +1,16 @@
 ---
 name: game-change
-description: Use before any write to the installed game folder (resolved by tools/gameconf.py, e.g. /Applications/Warcraft III Classic) — installing approved voice files from game-files/, UI fdf/fonts, campaign maps (Campaign/, classic/), txt, copying, replacing or symlinking. Safe procedure covering backup, change log, symlink pitfalls, verification and rollback.
+description: Use before any write to the installed game folder (resolved by tools/gameconf.py, e.g. /Applications/Warcraft III Classic) — installing approved voice files from game-files/, UI fdf/fonts, campaign maps (classic/), txt, copying, replacing or symlinking. Safe procedure covering backup, change log, symlink pitfalls, verification and rollback.
 ---
 
 # Changing files in the game folder
 
 Game root `$G` = the path on the `Тека гри:` line of `make game-root` (`tools/gameconf.py`; never hardcode it). Before any write, ask
 the user (external, hard-to-reverse action) unless they explicitly allowed it in this session. Prefer the
-automated paths — `make install-text` / `make install` (campaign maps only with `FULL=1`) / `make install-voices` (dry run first, backup, rollback).
+automated paths — `make install-text` / `make install` (campaign maps only with `FULL=1 REF=<tested_ref from data/targets/classic-1.31.json>`) / `make install-voices` (dry run first, backup, rollback).
 
 ## Forbidden
-- Writing into `$G/Data/` (CASC), `$G/Mods/**` (also **through symlinks**), `$G/Maps/`, any other map except single-player campaign ones: `Campaign/[FrozenThrone/]` (1.31), `classic/(roc|tft)/` (Reforged), where only text fields may differ from the game's own map (`write_check` tests the path, not the content); changing gameplay data/scripts (ADR 0008: LAN play).
+- Writing into `$G/Data/` (CASC), `$G/Mods/**` (also **through symlinks**), `$G/Maps/`, any other map except single-player campaign ones in `classic/(roc|tft)/`, where only text fields and the next-mission path may differ from the game's own map (`write_check` tests only the path, not the content, so install maps through `make`; why not `Campaign/` — `docs/runbooks/translate-campaign-missions.md`); changing gameplay data/scripts (ADR 0008: LAN play).
 - Deleting files we did not create (except the step-2 symlink materialization: link backed up, restored on
   uninstall). Rollback only from our own backup.
 

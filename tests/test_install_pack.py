@@ -194,7 +194,7 @@ def test_write_check_follows_symlinks_and_adr_0008(tmp_path):
     assert ip.write_check("Units/HumanUnitStrings.txt", game) == "OK"
     assert ip.write_check("classic/roc/human01.w3m", game) == "OK"
     for rel in ("Units/orc/peon/x.wav", "Data/x", "Maps/FrozenThrone/a.w3x", "maps/b.w3m", "custom/c.w3x",
-                "classic/roc/x.w3n", "Units/UnitBalance.slk", "UI/MiscData.txt", "Scripts/common.j", "../outside.txt"):
+                "classic/roc/x.w3n", "Campaign/orc05.w3m", "campaign/FrozenThrone/orcx01.w3x", "Units/UnitBalance.slk", "UI/MiscData.txt", "Scripts/common.j", "../outside.txt"):
         assert ip.write_check(rel, game).startswith("STOP"), rel
 
 
@@ -266,3 +266,19 @@ def test_newer_foreign_file_over_ours_becomes_the_original(repack):
     assert [p.read_bytes() for p in olds] == [b"REPACK"]     # попередній оригінал теж цілий
     ip.uninstall_text(game)
     assert (game / MAP).read_bytes() == b"REPACK 2"
+
+
+def test_missions_move_from_campaign_to_classic(tmp_path):
+    """Перша версія клала місії в Campaign/, звідки 1.31.1 їх не читає: оновлення повертає Campaign/ як було."""
+    game, src = tmp_path / "game", tmp_path / "src"
+    (game / "Campaign").mkdir(parents=True)
+    src.write_bytes(b"OURS")
+    (game / MAP).write_bytes(b"REPACK")
+    ip.apply_text(game, {MAP: src, "Campaign/a.w3m": src, "UI/x.txt": src}, {})
+    ip.apply_text(game, {"UI/x.txt": src}, {})                            # легка збірка без місій нічого не прибирає
+    assert (game / "Campaign/a.w3m").exists()
+    ip.apply_text(game, {"classic/roc/orc05.w3m": src, "UI/x.txt": src}, {})
+    assert (game / MAP).read_bytes() == b"REPACK" and not (game / "Campaign/a.w3m").exists()
+    assert (game / "classic/roc/orc05.w3m").read_bytes() == b"OURS"
+    ip.uninstall_text(game)
+    assert (game / MAP).read_bytes() == b"REPACK" and not (game / "classic/roc/orc05.w3m").exists()

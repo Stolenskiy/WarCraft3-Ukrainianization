@@ -32,6 +32,7 @@ Status: **reference** (current), **runbook**, **ADR**, **plan — active / done*
 | [runbooks/add-catalog.md](runbooks/add-catalog.md) | runbook | Add a line source / catalog (race, mission, building) |
 | [runbooks/add-processing-step.md](runbooks/add-processing-step.md) | runbook | Add an ffmpeg step to the export chain |
 | [runbooks/release-voice-pack.md](runbooks/release-voice-pack.md) | runbook | Publish or review a community voice pack |
+| [runbooks/translate-campaign-missions.md](runbooks/translate-campaign-missions.md) | runbook | Ukrainian text in RoC/TFT missions: how it works, mistakes already made, checks |
 | [runbooks/studio-e2e-test.md](runbooks/studio-e2e-test.md) | runbook | Write/debug a Chrome UI test of the studio |
 
 ## ADRs (`docs/decisions/`)
