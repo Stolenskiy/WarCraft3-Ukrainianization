@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 230">
+  <!-- Смолоскип у кованому тримачі; світло від нього падає на наступний крок. -->
+  <defs>
+    <linearGradient id="wood" x1="0" x2="1"><stop stop-color="#2b1c12"/><stop offset=".62" stop-color="#7a4d2a"/><stop offset="1" stop-color="#3a2415"/></linearGradient>
+    <linearGradient id="iron" x1="0" x2="1"><stop stop-color="#1a1d1f"/><stop offset=".6" stop-color="#747a7e"/><stop offset="1" stop-color="#2b2f32"/></linearGradient>
+    <linearGradient id="fire" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d9571a"/><stop offset=".55" stop-color="#f08a24"/><stop offset="1" stop-color="#f7b443"/></linearGradient>
+  </defs>
+  <path fill="#0e1011" opacity=".5" d="M24 128h46v60l-20 22-20-22z"/>
+  <path fill="url(#iron)" d="M26 138l19-8 19 8v42l-19 20-19-20z"/>
+  <path fill="#1c1f21" d="M31 142l14-6 14 6v36l-14 15-14-15z"/>
+  <path fill="url(#wood)" d="M39 112h13l-3 106q-3.500 5-7 0z"/>
+  <path fill="url(#iron)" d="M24 96h43l-7 26H31zM33 146h25v9H33zM35 172h21v8H35z"/>
+  <path fill="#a3a9ad" d="M24 96h43v2.500H24zM33 146h25v1.500H33z"/>
+  <path fill="url(#fire)" d="M45 6c3 15 20 24 22 46 2 12 0 22-4 31 6-3 9-9 9-9 0 13-7 22-14 24H33c-9-4-16-14-15-27 3 5 6 7 9 8-4-13-2-24 4-33 6-9 14-18 14-40z"/>
+  <path fill="#fbd06b" d="M47 42c1 11 11 18 10 32-1 13-5 21-11 24-8-2-13-9-12-20 1-7 4-10 5-16 2 4 3 6 5 7 3-8 4-16 3-27z"/>
+  <path fill="#fff1c4" d="M46 70c5 7 6 12 5 18-1 5-3 8-5 9-4-1-7-6-6-12 1-5 4-9 6-15z"/>
+</svg>

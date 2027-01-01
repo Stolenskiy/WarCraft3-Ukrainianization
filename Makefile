@@ -24,8 +24,8 @@ test-core:   ## швидко, без браузера: ядро, API, оброб
 	@$(PY) -m pytest -q $(CORE_TESTS_A) & a=$$!; $(PY) -m pytest -q $(CORE_TESTS_B) & b=$$!; $(PY) -m pytest -q $(CORE_TESTS_C) & c=$$!; \
 	  $(PY) -m pytest -q $(CORE_TESTS_D) & d=$$!; r=0; wait $$a || r=1; wait $$b || r=1; wait $$c || r=1; wait $$d || r=1; exit $$r
 
-lint:        ## ruff (усі tools/*.py, tests) + синтаксис JS-модулів студії (node --check)
-	.venv/bin/ruff check . && for f in tools/studio/web/js/*.js; do node --input-type=module --check < $$f || exit 1; done
+lint:        ## ruff (усі tools/*.py, tests) + синтаксис JS-модулів студії й лаунчера (node --check)
+	.venv/bin/ruff check . && for f in tools/studio/web/js/*.js tools/launcher/web/js/*.js; do node --input-type=module --check < $$f || exit 1; done
 
 guard:       ## у git немає аудіо / ресурсів гри / секретів (дозволені лише FLAC пакетів voices/)
 	$(PY) tools/guard_no_audio.py
