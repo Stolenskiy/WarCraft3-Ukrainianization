@@ -17,6 +17,7 @@
   game-root [ШЛЯХ]        показати або зберегти теку гри (data/local/settings.json)
   ai-generate --line К/Г/Р [--params JSON] | ai-setup [--accept-license] | ai-status | ai-consent --accept   ШІ-студія
   enhance-setup           ШІ-очищення дублів (Sidon, MIT): .venv-enhance + модель ≈ 290 МБ
+  launcher-app [--ffmpeg ТЕКА]   зібрати лаунчер для гравців під цю ОС і перевірити артефакт (dist-launcher/*.zip; потрібен uv)
   docker [аргументи]      `docker compose up --build` (студія в контейнері, http://127.0.0.1:8765)
 
 Лише stdlib. Команди — ті самі Python-скрипти/pytest, що й у Makefile; інтерпретатор — .venv (bin або Scripts).
@@ -40,7 +41,7 @@ CORE_TESTS_A = ["tests/test_studio_core.py", "tests/test_eq.py", "tests/test_ins
 CORE_TESTS_B = ["tests/test_studio_proc.py", "tests/test_ai_autofit.py", "tests/test_character.py", "tests/test_skins.py"]
 CORE_TESTS_D = ["tests/test_voices.py", "tests/test_guard_no_audio.py", "tests/test_doctor.py", "tests/test_game_root_api.py",
                 "tests/test_module_maps.py", "tests/test_docs_index.py",
-                "tests/test_launcher_install.py"]
+                "tests/test_launcher_install.py", "tests/test_launcher_build.py"]
 # нове (кросплатформа) — теж швидке, входить у verify
 CORE_TESTS_C = ["tests/test_gameconf.py", "tests/test_windows.py", "tests/test_run.py",
                 "tests/test_textpack.py", "tests/test_text_overrides.py", "tests/test_repack_merge.py", "tests/test_install_pack.py",
@@ -247,6 +248,11 @@ def cmd_ai(a) -> int:     # лише для --help; справжній розб�
     return _call([*py(), "tools/ai_cli.py", a.cmd[3:]])
 
 
+def cmd_launcher_app(a) -> int:
+    return _steps([*py(), "packaging/launcher/build.py", *(["--ffmpeg", a.ffmpeg] if a.ffmpeg else [])],
+                  [*py(), "packaging/launcher/smoke.py"])
+
+
 def cmd_docker(a) -> int:
     if not shutil.which("docker"):
         print("Docker не знайдено. Встановіть Docker Desktop (або docker engine + compose plugin) і запустіть його.")
@@ -308,6 +314,7 @@ def build_parser() -> argparse.ArgumentParser:
                     ("ai-status", "готовність ШІ-студії"), ("ai-consent", "згода «це мій власний голос» (--accept)"),
                     ("enhance-setup", "ШІ-очищення дублів (Sidon, MIT): venv + модель ≈ 290 МБ")):
         add(name, cmd_ai, h)
+    add("launcher-app", cmd_launcher_app, "зібрати лаунчер для гравців (dist-launcher/)").add_argument("--ffmpeg")
     add("docker", cmd_docker, "студія в Docker").add_argument("args", nargs="*")
     return ap
 
