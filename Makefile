@@ -3,11 +3,11 @@ PYTHON311 ?= python3.11
 CORE_TESTS_A := tests/test_studio_core.py tests/test_eq.py tests/test_install_voices.py tests/test_docs_sync.py
 CORE_TESTS_B := tests/test_studio_proc.py tests/test_ai_autofit.py tests/test_character.py
 CORE_TESTS_C := tests/test_gameconf.py tests/test_windows.py tests/test_run.py tests/test_textpack.py tests/test_text_overrides.py tests/test_repack_merge.py tests/test_install_pack.py tests/test_campaign131.py tests/test_wc3map.py tests/test_install_all.py tests/test_aistudio.py tests/test_contracts_synthetic.py tests/test_ui_strings.py
-CORE_TESTS_D := tests/test_voices.py tests/test_guard_no_audio.py tests/test_doctor.py tests/test_game_root_api.py tests/test_module_maps.py tests/test_docs_index.py
+CORE_TESTS_D := tests/test_voices.py tests/test_guard_no_audio.py tests/test_doctor.py tests/test_game_root_api.py tests/test_module_maps.py tests/test_docs_index.py tests/test_launcher_build.py
 RUN := $(PY) tools/run.py
 
 .PHONY: studio test test-core lint guard check check-voices contracts verify doctor hooks publish-voice refs \
-        setup setup-dev setup-refs install-voices install-text install install-all transcripts-local transcribe uninstall-voices ai-voice ai-setup ai-status docker game-root
+        setup setup-dev setup-refs install-voices install-text install install-all transcripts-local transcribe uninstall-voices ai-voice ai-setup ai-status docker game-root launcher-app
 
 verify:      ## «перевір мою зміну» (≤ 20 с, без Chrome): lint + guard + check-voices + test-core
 	$(MAKE) --no-print-directory lint guard check-voices test-core
@@ -90,6 +90,9 @@ ai-setup:     ## Fish S2-Pro: .venv-fish + ваги (лише після зго�
 
 ai-status:    ## готовність ШІ-студії (платформа, ваги, згода)
 	$(RUN) ai-status
+
+launcher-app: ## зібрати лаунчер для гравців під цю ОС (dist-launcher/*.zip) і перевірити артефакт; потрібен uv
+	$(RUN) launcher-app
 
 docker:      ## студія в Docker одною командою (http://127.0.0.1:8765); потрібен запущений Docker Desktop
 	python3 tools/run.py docker

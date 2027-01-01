@@ -46,7 +46,8 @@ DEV_ONLY = {f"tools/{n}" for n in (                              # інстру�
     "guard_no_audio.py", "jscheck.mjs", "poc_texts.json", "run.py", "transcribe.py")}
 DATA_DEV_ONLY = {"data/map-build-report.json"}
 EXTERNAL = {"mlx_whisper"}      # сторонні модулі під захистом try: у пакеті їх свідомо немає
-ALWAYS = ("PyCASC", "webview", "certifi", "requests", "salsa20")       # без них застосунок неповний, навіть якщо імпорт сховано
+ALWAYS = ("PyCASC", "webview", "certifi", *{"darwin": ("webview.platforms.cocoa",),      # без них застосунок неповний
+                                           "win32": ("webview.platforms.winforms",)}.get(sys.platform, ()))
 
 
 class BuildError(Exception):
@@ -122,6 +123,7 @@ def _exists(name: str) -> bool:
 def required_modules(files: dict[str, str], exists=_exists) -> list[str]:
     """Модулі stdlib і сторонні, потрібні файлам {шлях: текст}; невідомий або не взятий у пакет → BuildError."""
     shipped = {PurePosixPath(f).parts[1].removesuffix(".py") for f in files}
+    dev_only = {PurePosixPath(f).stem for f in DEV_ONLY}
     found, problems = set(ALWAYS), []
     for path, text in files.items():
         if path.startswith("tools/ai_engines/"):             # виконуються Python-ом окремих venv, не пакетом
@@ -131,7 +133,9 @@ def required_modules(files: dict[str, str], exists=_exists) -> list[str]:
             top = name.split(".")[0]
             if top in shipped or top in EXTERNAL:
                 continue
-            if exists(name):
+            if top in dev_only:
+                problems.append(f"{path}: {name} (лише для розробки, у пакет не входить)")
+            elif exists(name):
                 found.add(name)
             elif top in sys.stdlib_module_names or any(name.startswith(n + ".") and exists(n) for n in names):
                 continue                                     # модуль іншої ОС (winreg) або ім'я, а не підмодуль

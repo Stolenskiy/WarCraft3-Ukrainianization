@@ -126,7 +126,7 @@ def run_checks(archive: Path, tmp: Path) -> int:
     problems = content_problems(product)
     check("вміст: лише дозволене", not problems, "\n     ".join(problems[:30]))
     notices = (bundle / "THIRD-PARTY-NOTICES.txt").read_text(encoding="utf-8")
-    check("ліцензії сторонніх компонентів", all(w in notices for w in ("ffmpeg.org/releases", "PyCASC", "pywebview", "PyInstaller", "OpenSSL")))
+    check("ліцензії сторонніх компонентів", all(w in notices for w in ("ffmpeg.org/releases", "PyCASC", "pywebview", "pyinstaller", "OpenSSL")))
     if WIN:       # так Explorer позначає файли, розпаковані з завантаженого zip
         for p in product.rglob("*"):
             if p.is_file():

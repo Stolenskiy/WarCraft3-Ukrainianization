@@ -1,11 +1,11 @@
 # Джерело для requirements.txt (версії й sha256 усіх залежностей для macOS і Windows). Оновити:
-#   uv pip compile packaging/launcher/requirements.in --universal --python-version 3.11 --generate-hashes --no-annotate \
-#     -o packaging/launcher/requirements.txt
+#   uv pip compile packaging/launcher/requirements.in --override packaging/launcher/overrides.txt --universal \
+#     --python-version 3.11 --generate-hashes --no-annotate -o packaging/launcher/requirements.txt
 # Це залежності збірки артефакту; запуск із репозиторію лишається на stdlib (ADR 0001, 0009).
 pyinstaller==6.22.3
 pywebview==6.2.1
-PyCASC==0.1.0        # той самий код, що закріплений коміт у requirements.txt кореня; тягне requests 2.21 → лише Python 3.11
+PyCASC==0.1.0        # той самий код, що закріплений коміт у requirements.txt кореня
 certifi==2026.11.20
-# збірка salsa20 (лише вихідний код) — теж закріпленими версіями, без ізоляції
+# збірка proxy-tools (лише вихідний код) — теж закріпленими версіями (--build-constraints у build.py)
 setuptools==80.9.0
 wheel==0.45.1
