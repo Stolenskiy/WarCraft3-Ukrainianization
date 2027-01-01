@@ -106,6 +106,15 @@ def _plan_voice(job: Job, root: Path, game: Path) -> tuple[dict, dict]:
     return {"files": len(pl["files"]), "same": pl["same"], "skipped": _reasons(pl["skipped"])}, ready
 
 
+def _room(game: Path, out: dict, payload: dict) -> None:
+    """Місце на диску з грою — до першого запису: нові файли лягають поруч зі старими, старі йдуть у Backups/."""
+    files = [p for p in (payload["text"] or {}).get("files", {}).values()] if out["text"] and out["text"]["new"] + out["text"]["update"] else []
+    files += (payload["voice"] or {}).values() if out["voice"] and out["voice"]["files"] else []
+    full = files and iv.shortage(game, sum(p.stat().st_size for p in files))
+    if full:
+        raise LauncherError(full[:1].upper() + full[1:])
+
+
 def plan(job: Job, root: Path, game: Path, parts: list[str], campaigns: bool) -> dict:
     out: dict = {"text": None, "voice": None, "warnings": [], "local_files": system.local_files()}
     payload: dict = {"game": game, "text": None, "voice": None, "campaigns": campaigns and "text" in parts}
@@ -119,6 +128,7 @@ def plan(job: Job, root: Path, game: Path, parts: list[str], campaigns: bool) ->
     if "text" in parts:
         out["text"], payload["text"], warn = _plan_text(job, game, campaigns)
         out["warnings"] += warn
+    _room(game, out, payload)
     job.payload = payload
     return out
 

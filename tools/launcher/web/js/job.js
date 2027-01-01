@@ -6,8 +6,8 @@ import { announce, toast } from "./toast.js";
 import { planSheet, resultText } from "./plan.js";
 import { files, size } from "./words.js";
 
-const DOING = { plan: "Готуємо українізацію", apply: "Встановлюємо в гру", uninstall: "Повертаємо оригінал", skins: "Міняємо скіни", originals: "Готуємо оригінали для студії" };
-const FAILED = { plan: "Не вдалося підготувати файли", apply: "Не вдалося встановити", uninstall: "Не вдалося повернути оригінал", skins: "Не вдалося змінити скіни", originals: "Не вдалося підготувати оригінали" };
+const DOING = { plan: "Готуємо українізацію", apply: "Встановлюємо в гру", uninstall: "Повертаємо оригінал", skins: "Міняємо скіни", import: "Додаємо пакунок скінів", originals: "Готуємо оригінали для студії" };
+const FAILED = { plan: "Не вдалося підготувати файли", apply: "Не вдалося встановити", uninstall: "Не вдалося повернути оригінал", skins: "Не вдалося змінити скіни", import: "Не вдалося додати пакунок", originals: "Не вдалося підготувати оригінали" };
 const WRITES = new Set(["apply", "uninstall", "skins"]);
 
 export const fraction = (j) => j && j.total > 0 ? Math.min(1, Math.max(0, (j.done || 0) / j.total)) : null;
@@ -80,7 +80,7 @@ function failed(j) {
   return [
     h("h1", { tabindex: "-1" }, FAILED[j.kind] || "Не вдалося"),
     h("p", { class: "lead", role: "alert" }, j.error || "Сталася невідома помилка."),
-    h("p", {}, j.kind === "plan" ? "У грі нічого не змінилося."
+    h("p", {}, j.kind === "plan" || j.kind === "import" ? "У грі нічого не змінилося."
       : "Якщо помилка повторюється, розгорніть «Докладніше», скопіюйте журнал і надішліть тому, хто дав вам лаунчер."),
     h("div", { class: "row" }, btn("job-retry", retry[0], retry[1], { kind: "main", disabled: !!S.busy }),
       retry[1] !== closeJob && btn("job-close", "Закрити", closeJob)),
@@ -92,7 +92,7 @@ function cancelled(j) {
   const again = j.kind === "plan" ? () => startPlan(S.draft) : j.kind === "originals" ? () => actJob("originals", "/api/studio/originals") : null;
   return [
     h("h1", { tabindex: "-1" }, "Скасовано"),
-    h("p", { class: "lead" }, j.kind === "plan" ? "У грі нічого не змінилося." : "Роботу зупинено."),
+    h("p", { class: "lead" }, j.kind === "plan" ? "У грі нічого не змінилося." : j.kind === "import" ? "Пакунок не додано." : "Роботу зупинено."),
     h("div", { class: "row" }, again && btn("job-retry", "Почати знову", again, { kind: "main", disabled: !!S.busy }), btn("job-close", "Закрити", closeJob)),
   ];
 }

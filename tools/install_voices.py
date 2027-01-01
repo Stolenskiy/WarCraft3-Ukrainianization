@@ -37,6 +37,7 @@ ROOT = Path(os.environ.get("WC3UA_ROOT") or Path(__file__).resolve().parent.pare
 GAME = gameconf.get_game_root()
 LOCK = threading.Lock()
 # Windows: антивірус чи індексатор на мить тримає щойно записаний файл; деінде відмова в доступі справжня, чекати нема чого
+SPARE = 200_000_000                                     # запас понад потрібне: диск, забитий під нуль, ламає і гру, і систему
 LOCK_WAITS = (0.1, 0.2, 0.4, 0.8, 1.6, 3.2, 6.4) if os.name == "nt" else ()
 
 
@@ -79,6 +80,19 @@ def _save(game: Path, m: dict) -> None:
 
 
 # ---------------------------------------------------------------- запис файлів (спільний з install_pack і skins)
+def shortage(where: Path, need: int) -> str | None:
+    """Чому need байтів не вміститься на диск, де лежить (або з'явиться) where; None — вміститься або дізнатися не вдалося."""
+    where = Path(where)
+    try:
+        free = shutil.disk_usage(next(p for p in (where, *where.parents) if p.is_dir())).free
+    except (OSError, StopIteration):
+        return None
+    if free >= need + SPARE:
+        return None
+    want, have = (f"{b / 1e9:.1f}".replace(".", ",") for b in (need + SPARE, free))
+    return f"на диску бракує місця: потрібно {want} ГБ, а вільно {have} ГБ. Звільніть місце і спробуйте ще раз ({where})"
+
+
 def replace(src: Path, dst: Path) -> None:
     for wait in (*LOCK_WAITS, None):
         try:

@@ -11,12 +11,13 @@ import gameconf
 
 from . import unfinished
 from .errors import LauncherError, explain
-from .jobs import Job
+from .jobs import Cancelled, Job
 
 NETWORK_WARNING = ("Скіни змінюють вигляд гри лише у вас. Гру в мережі з увімкненими скінами ще не перевірено: "
                    "якщо з'являться збої, вимкніть скіни.")
 
 
+MB = 1_000_000
 IMAGES = (".png", ".jpg", ".jpeg")
 log = logging.getLogger("launcher")
 
@@ -104,7 +105,29 @@ class SkinsMixin:
             path = data.get("path")
             if not isinstance(path, str) or not path.strip():
                 raise LauncherError("Виберіть архів або теку зі скінами.")
-        return self._skin_edit(lambda: mod.import_pack(self.root, Path(path.strip()).expanduser())) if path else self.skins()
+        if not path:
+            return {"job": None}
+        src = Path(path.strip()).expanduser()
+
+        def work(job: Job) -> dict:
+            job.step("Перевіряю пакунок")
+
+            def progress(done: int, total: int) -> None:
+                if not job.total:
+                    job.step("Копіюю пакунок", total=max(1, round(total / MB)), unit="MB")
+                job.check()
+                job.done = done // MB
+            try:
+                sid = mod.import_pack(self.root, src, progress)["id"]
+                try:
+                    job.check()
+                except Cancelled:                       # скасували, коли пакунок уже став на місце
+                    mod.remove_pack(self.root, sid)
+                    raise
+            finally:
+                self.memo.clear()
+            return {"id": sid}
+        return {"job": self.jobs.start("import", work, writes=False).public()}
 
     def remove_skin(self, data: dict) -> dict:
         mod, sid = self._need_skins(), str(data["id"])

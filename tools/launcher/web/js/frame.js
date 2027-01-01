@@ -5,7 +5,7 @@ import { jobPanel } from "./job.js";
 import { MOTIFS } from "./motifs.js";
 import { stitch } from "./stitch.js";
 
-const HOME = { plan: "loc", apply: "loc", uninstall: "loc", skins: "skins", originals: "studio" };
+const HOME = { plan: "loc", apply: "loc", uninstall: "loc", skins: "skins", import: "skins", originals: "studio" };
 
 /** Робота цього розділу замінює зміст екрана, поки гравець її не закриє. */
 export const showsJob = (screen) => { const j = activeJob(); return !!j && HOME[j.kind] === screen; };

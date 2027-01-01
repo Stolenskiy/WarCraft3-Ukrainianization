@@ -1,12 +1,13 @@
 /* Скіни: стос пакунків, де верхній накриває нижні. В API порядок зворотний: останній у списку перемагає. */
 import { btn, details, h } from "./dom.js";
 import { post } from "./api.js";
-import { S, act, actJob, redraw, unfinished } from "./state.js";
+import { S, act, actJob, closeJob, isRunning, loadSkins, onDone, redraw, setJob, unfinished } from "./state.js";
 import { blockNote, canWrite, typedPath } from "./blocks.js";
 import { confirm } from "./dialog.js";
 import { frame } from "./frame.js";
 import { skinCard } from "./skin-card.js";
 import { moved } from "./voices.js";
+import { toast } from "./toast.js";
 import { short } from "./words.js";
 
 const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -21,16 +22,18 @@ function stack() {
 
 const edit = (ids) => { S.draft.skins = ids; redraw(); };
 
-async function importPack(body, key) {
-  await act(key, async () => {
-    const before = new Set(S.skins.packs.map((p) => p.id)), draft = S.draft.skins;
-    S.skins = await post("/api/skins/import", body);
-    S.draft.skins = draft;
-    const fresh = S.skins.packs.filter((p) => !before.has(p.id)).map((p) => p.id);
-    if (fresh.length) S.draft.skins = [...fresh, ...stack().filter((id) => !fresh.includes(id))];
-    S.draft.skinPath = "";
-  });
-}
+const importPack = (body, key) => act(key, async () => {
+  const { job } = await post("/api/skins/import", body);
+  if (job) { S.draft.skinPath = ""; setJob(job); }     // null — гравець закрив вікно вибору
+});
+
+/** Новий пакунок одразу зверху стосу: лишається «Застосувати». */
+onDone.import = async ({ result: { id } }) => {
+  await loadSkins();
+  S.draft.skins = [id, ...stack().filter((x) => x !== id)];
+  closeJob();
+  toast("Пакунок додано.");
+};
 
 async function apply(ids) {
   const first = !S.st.parts.skins.installed.length && !S.netOk;
@@ -56,12 +59,9 @@ async function remove(p) {
 }
 
 function adding() {
-  const off = !!S.busy, b = (k, label, pick) => btn(k, S.busy === k ? "Додаємо…" : label, () => importPack({ pick }, k), { disabled: off });
-  const copying = S.busy === "skin-path", picking = S.busy === "skin-zip" || S.busy === "skin-folder";
-  return h("div", { class: "adding", "aria-busy": copying || picking }, h("div", { class: "row" }, b("skin-zip", "Додати архів .zip", "zip"), b("skin-folder", "Додати теку", "folder")),
-    details("skin-typed", "Ввести шлях уручну", typedPath("skin-path", "Шлях до архіву або теки", "skinPath", (path) => importPack({ path }, "skin-path"), "", "Додати")),
-    copying || picking ? h("div", { class: "copying", role: "status" }, h("div", { class: "band unknown", "aria-hidden": "true" }, h("i")),
-      h("p", {}, picking ? "Оберіть пакунок у вікні, що відкрилося. Далі ми перевіримо його й скопіюємо: великий потребує часу." : "Перевіряємо й копіюємо пакунок. Великий потребує часу.")) : null);
+  const off = !!S.busy || isRunning(), b = (k, label, pick) => btn(k, S.busy === k ? "Оберіть у вікні…" : label, () => importPack({ pick }, k), { disabled: off });
+  return h("div", { class: "adding" }, h("div", { class: "row" }, b("skin-zip", "Додати архів .zip", "zip"), b("skin-folder", "Додати теку", "folder")),
+    details("skin-typed", "Ввести шлях уручну", typedPath("skin-path", "Шлях до архіву або теки", "skinPath", (path) => importPack({ path }, "skin-path"), "", "Додати")));
 }
 
 export function skinsScreen() {

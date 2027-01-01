@@ -378,6 +378,9 @@ def _reconcile(game: Path, wanted: dict, ids: list[str], on_progress=None) -> Pl
                 if not os.path.lexists(game / lrel):      # убито посеред розгортання: спершу повертаємо саме посилання
                     _link_back(game, lrel, info, log)
         pl = _compute(game, man, wanted)
+        full = pl.put and iv.shortage(game, sum(j.src.stat().st_size for j in pl.put))      # попередні файли лежать поруч до кінця
+        if full:
+            raise SkinError(full)
         if pl.put or pl.take:
             _write(game, pl, man, ids, log, on_progress)
         for rel in pl.drop:

@@ -125,6 +125,11 @@ class Client:
             job = self(f"/api/job?id={job['id']}")[1]
         return job
 
+    def import_skin(self, data: dict) -> str:
+        job = self.wait(self("/api/skins/import", data)[1]["job"])
+        assert job["state"] == "done", job
+        return job["result"]["id"]
+
     def run(self, path, data) -> dict:
         code, job = self(path, data)
         assert code == 200, job

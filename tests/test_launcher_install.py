@@ -105,7 +105,7 @@ def test_text_voice_and_skins_together(c, w, tmp_path, order):
     """Усе разом із справжнім рушієм скінів: прибирання окремими кроками в різному порядку повертає гру."""
     lf.skin_pack(tmp_path / "pack", {"Units/Orc/Peon/peon.blp": b"SKIN"})
     before = lf.tree(w.game)
-    sid = c("/api/skins/import", {"path": str(tmp_path / "pack")})[1]["packs"][0]["id"]
+    sid = c.import_skin({"path": str(tmp_path / "pack")})
     assert c.run("/api/skins/apply", {"enabled": [sid], "ack_network": True})["state"] == "done"
     assert c.run("/api/apply", {"id": c.run("/api/plan", ALL)["id"]})["state"] == "done"
     assert all(p["installed"] for p in c("/api/state")[1]["parts"].values())
@@ -184,6 +184,15 @@ def test_voice_failure_midway_is_undoable(c, w, monkeypatch):
     assert (w.game / rels[1]).read_bytes() == b"GAME"
     c.run("/api/uninstall", {"parts": ["text", "voice"]})
     assert lf.tree(w.game) == before
+
+
+@pytest.mark.parametrize("where", ["кеш", "гра"])
+def test_no_room_on_disk_is_said_before_any_write(c, w, monkeypatch, where):
+    real, before = install_voices.shortage, lf.tree(w.game)
+    monkeypatch.setattr(install_voices, "shortage", lambda p, need: real(p, 10**18) if (lf.Path(p) == w.game) == (where == "гра") else None)
+    job = c.run("/api/plan", {"parts": ["text"]})
+    assert job["state"] == "error" and job["error"].startswith("На диску бракує місця: потрібно") and lf.tree(w.game) == before
+    assert (w.net.calls["raw"] == 0) == (where == "кеш")
 
 
 # ---------------------------------------------------------------- завантаження

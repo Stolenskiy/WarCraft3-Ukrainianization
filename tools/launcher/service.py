@@ -286,7 +286,7 @@ class Service(SkinsMixin):
         job = self.jobs.running
         if job and job.writes:
             return "Зараз змінюються файли гри. Якщо закрити вікно, лаунчер спершу завершить запис у фоні. Закрити?"
-        if self.jobs.held:
+        if self.jobs.held or (job and job.kind == "import"):
             return "Ще копіюються або видаляються файли скінів. Якщо закрити зараз, цю дію доведеться почати спочатку. Закрити?"
         if self.studio.url:
             return "Студія запису ще працює. Якщо закрити лаунчер, вона теж закриється. Закрити?"

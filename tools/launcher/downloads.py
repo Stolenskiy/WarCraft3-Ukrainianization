@@ -23,11 +23,14 @@ from pathlib import Path
 
 import campaign131
 import campaign_translations
+import install_voices as iv
 import textpack
 
+from .errors import LauncherError
 from .jobs import Job
 
 CHUNK, TIMEOUT, MB = 1 << 18, 30, 1_000_000
+BUILD_ROOM = 4                                            # завантажене + карти з гри + зібране
 
 
 def drop_partial(commit: str, full: bool) -> None:
@@ -45,7 +48,12 @@ def _graft(src: Path, dst: Path) -> None:
 
 
 def _announcer(job: Job) -> Callable:
-    return lambda total_bytes: job.step("Завантажую переклад", total=max(1, round(total_bytes / MB)), unit="MB")
+    def announce(total_bytes: int) -> None:
+        full = iv.shortage(textpack.cache_root(), BUILD_ROOM * total_bytes)
+        if full:
+            raise LauncherError(full[:1].upper() + full[1:])
+        job.step("Завантажую переклад", total=max(1, round(total_bytes / MB)), unit="MB")
+    return announce
 
 
 def _downloader(job: Job) -> Callable:

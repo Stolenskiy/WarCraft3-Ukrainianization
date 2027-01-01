@@ -5,7 +5,6 @@
 """
 import os
 import re
-import threading
 
 import pytest
 
@@ -304,21 +303,30 @@ def test_skins_import_and_remove(launcher):
     assert sent(pg, "/api/skins/remove") == [{"id": "winter"}]
 
 
-def test_skins_import_busy(launcher):
-    """Великий пакунок копіюється довго: видно, що робота триває, і другий імпорт не почати."""
-    gate = threading.Event()
-    pg = launcher("full", import_gate=gate)
+def test_skins_import_progress_and_cancel(launcher):
+    """Великий пакунок копіюється довго: видно відсотки, роботу можна скасувати, недокопійованого в переліку немає."""
+    pg = launcher("full", hold=1)
     key(pg, "tab-skins").click()
     key(pg, "skin-typed").click()
     key(pg, "skin-path").fill("/Downloads/big.zip")
     key(pg, "skin-path").press("Enter")
-    pg.wait_for_selector(".copying .band")
-    assert "копіюємо" in pg.inner_text(".copying")
-    assert key(pg, "skin-zip").is_disabled() and key(pg, "skins-apply").is_disabled()
-    gate.set()
-    pg.wait_for_selector(".skin.on:has-text('Нові дерева Ашенвале')")
-    assert pg.locator(".copying").count() == 0
+    title(pg, "Додаємо пакунок скінів")
+    pg.wait_for_function("() => document.querySelector('.counter')?.textContent.includes('50% · 1,5 ГБ із 2,9 ГБ')")
+    key(pg, "job-cancel").click()
+    title(pg, "Скасовано")
+    assert "Пакунок не додано" in pg.inner_text(".job")
+    key(pg, "job-close").click()
+    title(pg, "Скіни")
+    assert "Нові дерева" not in pg.inner_text("#view")
     assert sent(pg, "/api/skins/import") == [{"path": "/Downloads/big.zip"}]
+
+
+def test_skins_import_error(launcher):
+    pg = launcher("full", fail="На диску бракує місця: потрібно 3,1 ГБ, а вільно 1,0 ГБ.")
+    key(pg, "tab-skins").click()
+    key(pg, "skin-zip").click()
+    title(pg, "Не вдалося додати пакунок")
+    assert "бракує місця" in pg.inner_text(".job")
 
 
 def test_studio_start_stop_and_originals(launcher):

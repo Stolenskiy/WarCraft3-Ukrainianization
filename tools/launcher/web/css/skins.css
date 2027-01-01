@@ -11,9 +11,6 @@
 .what { display: grid; gap: 4px; align-content: start; }
 .what h3, .what p { overflow-wrap: anywhere; }
 .what h3 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.copying { display: grid; gap: 8px; max-width: 560px; }
-.copying .band { height: 30px; background-size: auto 22px; }
-.copying .band::after { background-size: auto 22px; }
 .by { color: var(--dim); font-size: 14px; }
 .skin .about { color: var(--text); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .overlap { color: var(--fire-soft); font-size: 15px; }

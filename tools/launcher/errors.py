@@ -49,7 +49,7 @@ def explain(ex: BaseException) -> str:
         if net:
             return net
         if isinstance(cause, OSError) and (cause.errno == errno.ENOSPC or getattr(cause, "winerror", None) == 112):
-            return "На диску закінчилося місце. Для кампаній потрібно приблизно 3 ГБ вільного місця: звільніть його і спробуйте ще раз."
+            return "На диску закінчилося місце. Звільніть його і спробуйте ще раз."
         if isinstance(cause, PermissionError):
             where = f": {cause.filename}" if cause.filename else ""
             return (f"Немає доступу до файлу{where}. Закрийте гру та програми, що можуть тримати цей файл, і спробуйте ще раз. "

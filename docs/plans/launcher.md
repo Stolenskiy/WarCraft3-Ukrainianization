@@ -50,7 +50,7 @@ GET  /api/voices            {authors:[{id,name,local,license,files,coverage}], c
 POST /api/voices/choice {default:[id…]}                           → same as GET
 GET  /api/skins             Skins
 GET  /skins/<id>/preview    preview image of a pack (only the file named in `preview`; 404 otherwise)
-POST /api/skins/import {pick:"zip"|"folder"} | {path}             → Skins   (copies into the data home)
+POST /api/skins/import {pick:"zip"|"folder"} | {path}             → {job: Job|null}  (kind "import": copies into the data home, cancellable; null = the dialog was cancelled)
 POST /api/skins/remove {id}                                       → Skins   (deletes our copy; 400 while the pack is installed)
 POST /api/skins/apply {enabled:[id…], ack_network:true}           → Job     (kind "skins"; list order = priority, last wins; [] = restore originals)
 POST /api/studio/start                                            → State   (starts if needed, opens the browser)
@@ -74,6 +74,7 @@ Job    {id, kind, state:"running"|"ready"|"done"|"error"|"cancelled", phase:str,
         log:[str], result:obj|null, error:str|null}        # "ready" only for kind "plan": waiting for apply
 plan.result   {text:{new,update,same,skipped:[{rel,reason}],commit,campaigns:int}|null, voice:{files,same,skipped:[…]}|null, warnings:[str], local_files:bool|null}
 apply.result  {text:{installed,unchanged}|null, voice:{installed,unchanged}|null, local_files:bool}
+import.result {id}                                         # the new pack
 Skins  {packs:[{id,title,author,description,files,size_mb,preview:str|null (file name in the pack),enabled:bool,installed:bool,skipped:[{rel,reason}],conflicts:[{with:id,files:int}],has_models:bool}],
         installed:[id…], folder:str, warning:str}          # enabled = last applied selection; array order of packs = priority
 ```
@@ -84,7 +85,7 @@ One job at a time (409 with the running job otherwise). `phase` is a short Ukrai
 class SkinError(Exception)
 skins_dir(root: Path) -> Path                                   # <root>/skins
 packs(root) -> list[dict]                                       # the packs[] of Skins without enabled/installed/conflicts
-import_pack(root, src: Path) -> dict                            # folder or .zip → skins/<id>/; safe extraction
+import_pack(root, src: Path, on_progress=…) -> dict              # folder or .zip → skins/<id>/; safe extraction; on_progress(bytes, total) may raise to cancel
 remove_pack(root, id) -> None                                   # deletes our copy
 conflicts(root, ids) -> dict[str, list[dict]]
 plan(root, game, ids) -> dict                                   # {files:[{rel,pack,status}], skipped, same, materialize, remove}

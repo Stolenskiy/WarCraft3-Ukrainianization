@@ -63,6 +63,7 @@ export function resultText(j) {
     const n = S.st.parts.skins.installed.length;
     return { title: n ? "Скіни застосовано" : "Оригінальний вигляд повернуто", play: n > 0, text: [n ? "Нові моделі й текстури побачите після запуску гри." : "Усі скіни прибрано з гри."] };
   }
+  if (j.kind === "import") return { title: "Пакунок додано", text: ["Увімкніть його в переліку скінів і застосуйте."] };
   if (j.kind === "originals") return { title: "Оригінали готові", text: ["Тепер у студії можна слухати оригінальну репліку перед записом своєї."] };
   return { title: "Готово", text: [] };
 }

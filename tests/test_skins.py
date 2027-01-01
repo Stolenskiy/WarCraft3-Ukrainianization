@@ -439,3 +439,29 @@ def test_uninstall_in_any_order_with_real_text_and_voice(world, on, off):
     for k in off:
         remove[k]()
     assert tree(game) == clean
+
+
+def test_no_room_on_disk_changes_nothing(world, monkeypatch):
+    root, game, tmp = world
+    a, before = add(world, "a", {FOOT: b"A"}), tree(game)
+    monkeypatch.setattr(iv, "SPARE", 10**18)
+    with pytest.raises(skins.SkinError, match="бракує місця"):
+        skins.apply(root, game, [a])
+    with pytest.raises(skins.SkinError, match="бракує місця"):
+        add(world, "b", {FOOT: b"B"})
+    assert tree(game) == before and [p["id"] for p in skins.packs(root)] == [a]
+    monkeypatch.setattr(iv.shutil, "disk_usage", lambda p: (_ for _ in ()).throw(OSError("x")))      # невідомо — не заважаємо
+    assert skins.apply(root, game, [a])["installed"] == 1
+
+
+def test_import_reports_bytes_and_stops_when_asked(world):
+    seen, src = [], put(world[2] / "src/p", {FOOT: b"A" * 5, PEON: b"B" * 7})
+    skins.import_pack(world[0], src, lambda *a: seen.append(a))
+    assert seen[0] == (0, 12) and seen[-1] == (12, 12)
+
+    def stop(done, total):
+        if done:
+            raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        skins.import_pack(world[0], src, stop)
+    assert len(list((world[0] / "skins").iterdir())) == 1

@@ -116,6 +116,7 @@ STEPS = {
     "plan": [("Завантажуємо переклад…", 0, 1040, "MB"), ("Завантажуємо переклад…", 437, 1040, "MB"), ("Завантажуємо переклад…", 1040, 1040, "MB"), ("Збираємо кампанії…", None, None, None)],
     "apply": [("Зберігаємо оригінали…", 0, 619, "files"), ("Записуємо тексти й кампанії…", 260, 619, "files"), ("Записуємо озвучку…", 560, 619, "files")],
     "uninstall": [("Повертаємо оригінальні файли…", 40, 312, "files")], "skins": [("Розкладаємо текстури…", 30, 86, "files")],
+    "import": [("Перевіряємо пакунок…", None, None, None), ("Копіюємо пакунок…", 1450, 2900, "MB")],
     "originals": [("Читаємо архів гри…", 120, 980, "files")],
 }
 
@@ -134,7 +135,6 @@ class Mock:
         self.enabled = list(self.state["parts"]["skins"]["installed"])
         self.hold: int | None = None
         self.fail: str | None = None
-        self.import_gate: threading.Event | None = None    # поки не відкрито — імпорт «копіює»
         self.step = self.seq = 0
         self.plan_body: dict = {}
 
@@ -185,6 +185,9 @@ class Mock:
         if kind == "skins":
             self.enabled = self.body["enabled"]
             p["skins"] = {"installed": list(self.enabled), "files": 86 * len(self.enabled)}
+        if kind == "import":
+            self.packs.append(_pack("new-pack", "Нові дерева Ашенвале", author="Illiya", files=18, size_mb=12))
+            return {"id": "new-pack"}
         if kind == "originals":
             self.state["studio"]["originals"] = 980
         return {}
@@ -210,8 +213,6 @@ class Mock:
             return 404, {"error": "немає такої адреси"}
 
     def post(self, path: str, b: dict) -> tuple[int, dict]:
-        if path == "/api/skins/import" and self.import_gate:
-            self.import_gate.wait(10)
         with self.lock:
             self.calls.append((path, b))
             s, g, kinds = self.state, self.state["game"], {"/api/plan": "plan", "/api/apply": "apply", "/api/uninstall": "uninstall", "/api/skins/apply": "skins", "/api/studio/originals": "originals"}
@@ -227,7 +228,7 @@ class Mock:
                 self.body = b
                 return 200, self.start(kinds[path])
             if path == "/api/job/cancel":
-                if s["job"]["kind"] not in ("plan", "originals"):
+                if s["job"]["kind"] not in ("plan", "originals", "import"):
                     return 400, {"error": "Зараз зупинити не можна: записуємо файли гри."}
                 s["job"]["state"] = "cancelled"
                 return 200, s["job"]
@@ -250,8 +251,7 @@ class Mock:
             elif path == "/api/skins/import":
                 if b.get("path", "").endswith(".rar"):
                     return 400, {"error": "Це не архів .zip. Розпакуйте його й додайте теку."}
-                self.packs.append(_pack("new-pack", "Нові дерева Ашенвале", author="Illiya", files=18, size_mb=12))
-                return 200, self.skins()
+                return 200, {"job": self.start("import")}
             elif path == "/api/skins/remove":
                 if b["id"] in s["parts"]["skins"]["installed"]:
                     return 400, {"error": "Спершу вимкніть цей пакунок і застосуйте зміни."}

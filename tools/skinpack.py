@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -254,13 +255,18 @@ def _find_extra(entries: list, roots: list[tuple[str, ...]], names: tuple[str, .
 
 
 # ---------------------------------------------------------------- імпорт
-def _fill(tmp: Path, entries: list, title: str, opener) -> str:
+def _fill(tmp: Path, entries: list, title: str, opener, on_progress) -> str:
     """Копіює прийняті файли в tmp і пише skin.json; повертає назву пакета."""
     files, skipped, roots = select(entries, title)
     if not files:
         raise SkinError(_nothing(skipped))
+    total = sum(s.file_size if isinstance(s, zipfile.ZipInfo) else s.stat().st_size for s in files.values())
+    full = iv.shortage(tmp.parent, min(total, MAX_BYTES))
+    if full:
+        raise SkinError(full)
     tmp.mkdir(parents=True)
     left = MAX_BYTES
+    on_progress(0, total)
     for rel, src in files.items():
         dst = tmp / rel
         if not dst.resolve().is_relative_to(tmp.resolve()):        # друга лінія захисту: шлях уже перевірено в select
@@ -272,6 +278,7 @@ def _fill(tmp: Path, entries: list, title: str, opener) -> str:
                 if left < 0:
                     raise SkinError(f"пакет завеликий: понад {MAX_BYTES // 1024**3} ГБ після розпакування")
                 o.write(chunk)
+                on_progress(MAX_BYTES - left, total)
     meta = {}
     for src in _find_extra(entries, roots, ("skin.json",))[:1]:
         with opener(src) as f:
@@ -307,19 +314,19 @@ def clean(root: Path) -> None:
         shutil.rmtree(old, ignore_errors=True)
 
 
-def import_pack(root: Path, src: Path) -> dict:
-    """Тека або .zip → skins/<id>/. Повертає пакет, як у packs()."""
+def import_pack(root: Path, src: Path, on_progress=lambda done, total: None) -> dict:
+    """Тека або .zip → skins/<id>/. Повертає пакет, як у packs(). on_progress(байтів, усього); виняток із нього скасовує імпорт."""
     src, base = Path(src), skins_dir(root)
     with LOCK:
         tmp = base / f".tmp-{secrets.token_hex(4)}"
         try:
             clean(root)
             if src.is_dir():
-                title = _fill(tmp, _walk(src), src.resolve().name, lambda p: p.open("rb"))
+                title = _fill(tmp, _walk(src), src.resolve().name, lambda p: p.open("rb"), on_progress)
             elif src.is_file():
                 _refuse_other_archives(src)
                 with zipfile.ZipFile(src) as zf:
-                    title = _fill(tmp, _zip_entries(zf), src.stem, zf.open)
+                    title = _fill(tmp, _zip_entries(zf), src.stem, zf.open, on_progress)
             else:
                 raise SkinError(f"не знайдено: {src}")
             slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-") or "skin"
@@ -329,6 +336,10 @@ def import_pack(root: Path, src: Path) -> dict:
             _move_dir(tmp, pack)
         except SkinError:
             raise
+        except OSError as ex:
+            if ex.errno == errno.ENOSPC or getattr(ex, "winerror", None) == 112:
+                raise SkinError("на диску закінчилося місце. Звільніть його і спробуйте ще раз") from ex
+            raise SkinError(f"не вдалося скопіювати пакет {src.name} ({ex}). Спробуйте ще раз") from ex
         except Exception as ex:                   # чужий архів може зламати розбір будь-чим: BadZipFile, zlib.error, MemoryError, struct.error…
             raise SkinError(f"не вдалося прочитати пакет {src.name} ({ex}). Спробуйте розпакувати його самі й додати теку") from ex
         finally:

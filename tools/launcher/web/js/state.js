@@ -34,6 +34,9 @@ export function closeJob() {
   render();
 }
 
+/** Вид роботи → що зробити на сторінці, коли вона вдалася (реєструють екрани). */
+export const onDone = {};
+
 const sameJob = (a, b) => a && b && a.id === b.id && a.state === b.state;
 
 export function setJob(job) {
@@ -67,7 +70,7 @@ async function tick() {
       const { id } = S.st.job, j = await get(`/api/job?id=${encodeURIComponent(id)}`);
       if (S.st.job?.id === j.id) {
         setJob(j);
-        if (j.state !== "running") { await loadState(); if (j.kind === "skins") { if (j.state === "done") S.draft.skins = null; await loadSkins(); } }
+        if (j.state !== "running") { await loadState(); if (j.state === "done") await onDone[j.kind]?.(j); if (j.kind === "skins") { if (j.state === "done") S.draft.skins = null; await loadSkins(); } }
       }
     } else await loadState();
     fails = 0;

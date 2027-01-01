@@ -78,7 +78,7 @@ class Jobs:
 
     @property
     def held(self) -> bool:
-        """Триває exclusive(): велике копіювання скінів може йти хвилини."""
+        """Триває exclusive(): видалення великого пакета скінів може йти довго."""
         return self._held
 
     def get(self, jid: object) -> Job:
@@ -110,7 +110,7 @@ class Jobs:
 
     @contextmanager
     def exclusive(self) -> Iterator[None]:
-        """Коротка синхронна дія, яка не сумісна із завданням (зміна теки гри, імпорт скінів)."""
+        """Коротка синхронна дія, яка не сумісна із завданням (зміна теки гри, видалення скінів)."""
         with self._lock:
             self._ensure_free()
             self._held = True

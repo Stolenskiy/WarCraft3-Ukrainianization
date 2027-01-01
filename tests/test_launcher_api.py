@@ -194,10 +194,10 @@ def packs(c, w, tmp_path):
     lf.skin_pack(tmp_path / "Ельфи й тіні", {foot: b"ELF", "Textures/a.blp": b"A"})
     lf.skin_pack(tmp_path / "b", {foot: b"B"})
     w.dialogs.answer = str(tmp_path / "Ельфи й тіні")
-    first = c("/api/skins/import", {"pick": "folder"})[1]["packs"][0]["id"]
-    code, s = c("/api/skins/import", {"path": str(tmp_path / "b")})
-    assert code == 200 and len(s["packs"]) == 2 and not any(p["enabled"] or p["installed"] for p in s["packs"])
-    return first, next(p["id"] for p in s["packs"] if p["id"] != first)
+    first, second = (c.import_skin(d) for d in ({"pick": "folder"}, {"path": str(tmp_path / "b")}))
+    s = c("/api/skins")[1]
+    assert {p["id"] for p in s["packs"]} == {first, second} and not any(p["enabled"] or p["installed"] for p in s["packs"])
+    return first, second
 
 
 def test_skins_round_trip(c, w, packs):
@@ -253,24 +253,50 @@ def test_skin_preview(c, w, packs, monkeypatch, tmp_path):
     assert c.raw(url)[0] == 404
 
 
-def test_long_import_does_not_block_reading(c, w, monkeypatch):
-    import skins
-    inside, gate = threading.Event(), threading.Event()
-    monkeypatch.setattr(skins, "import_pack", lambda root, src: inside.set() or gate.wait(10))
-    t = threading.Thread(target=c, args=("/api/skins/import", {"path": "x"}))
-    t.start()
+def test_import_reports_progress_and_can_be_cancelled(c, w, monkeypatch, tmp_path):
+    import skinpack
+    lf.skin_pack(tmp_path / "big", {f"Textures/{i}.blp": b"x" * 3_000_000 for i in range(4)})
+    inside, gate, real = threading.Event(), threading.Event(), skinpack._fill
+
+    def slow(tmp, entries, title, opener, on_progress):
+        def step(done, total):
+            on_progress(done, total)
+            if done:
+                inside.set()
+                gate.wait(10)
+        return real(tmp, entries, title, opener, step)
+    monkeypatch.setattr(skinpack, "_fill", slow)
+    job = c("/api/skins/import", {"path": str(tmp_path / "big")})[1]["job"]
     try:
-        assert inside.wait(5) and c("/api/state")[0] == c("/api/skins")[0] == 200
+        assert inside.wait(5) and c("/api/skins")[1]["packs"] == [] and "скінів" in w.svc.busy()
+        now = c("/api/state")[1]["job"]
+        assert (now["kind"], now["done"], now["total"], now["unit"]) == ("import", 1, 12, "MB")
         err(c("/api/uninstall", {"parts": ["skins"]}), 409, "триває")
+        assert c("/api/job/cancel", {"id": job["id"]})[0] == 200
     finally:
         gate.set()
-        t.join(5)
-    assert c.run("/api/uninstall", {"parts": ["skins"]})["state"] == "done"
+    assert c.wait(job)["state"] == "cancelled" and list((w.root / "skins").iterdir()) == []
+    assert c("/api/skins")[1]["packs"] == [] and w.svc.busy() is None
+
+
+def test_import_cancelled_at_the_last_moment_leaves_no_pack(c, w, monkeypatch, tmp_path):
+    import skins
+    lf.skin_pack(tmp_path / "a", {"Textures/a.blp": b"A"})
+    real = skins.import_pack
+
+    def done_then_cancel(*args):
+        out = real(*args)
+        w.svc.jobs.running.cancel()
+        return out
+    monkeypatch.setattr(skins, "import_pack", done_then_cancel)
+    assert c.wait(c("/api/skins/import", {"path": str(tmp_path / "a")})[1]["job"])["state"] == "cancelled"
+    assert c("/api/skins")[1]["packs"] == []
 
 
 def test_skins_errors(c, w, monkeypatch, tmp_path):
-    assert c("/api/skins/import", {"path": str(tmp_path / "немає")})[0] == 400
-    assert c("/api/skins/import", {"pick": "zip"})[0] == 200                                # діалог скасовано
+    bad = c.wait(c("/api/skins/import", {"path": str(tmp_path / "немає")})[1]["job"])
+    assert bad["state"] == "error" and "Не знайдено" in bad["error"]
+    assert c("/api/skins/import", {"pick": "zip"}) == (200, {"job": None})                                # діалог скасовано
     monkeypatch.setitem(sys.modules, "skins", None)
     err(c("/api/skins"), 400, "немає скінів")
     assert c("/api/state")[0] == 200
